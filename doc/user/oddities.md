@@ -17,7 +17,7 @@ wrong, see [Troubleshooting](troubleshooting.md).
   and flashing.
 - **No `/home`, `/bin`, `/etc` at the root.** The root is virtual and lists
   only the volumes. Your home is `/sd/home`; your settings are in `/sd/etc`.
-- **No signals.** There are no `SIGINT` or `SIGWINCH`. Ctrl-C stops the
+- **No signal handlers.** There are no `SIGINT` or `SIGWINCH`. Ctrl-C stops the
   foreground program and its pipeline outright; a program learns a new window
   size only when it asks.
 - **One program, one process.** There is no `fork`: programs start others with
@@ -42,7 +42,7 @@ wrong, see [Troubleshooting](troubleshooting.md).
 ## The shell
 
 - `#!` scripts need the interpreter's full path (`#!/sys/sh/lua`): there is no `/usr/bin/env`, and a script cannot be another script's interpreter.
-- `sh` has no `&&`, `||`, `if`, `for` or globbing (`*`) yet.
+- `sh` has no `&&`, `||`, `if`, `while`, `for`, functions or globbing (`*`): see [sh](apps/shell/sh.md#oddities).
 - `vi`'s arrow keys act as `k j l h`; `:!` and filters are not supported.
 
 ## The serial link

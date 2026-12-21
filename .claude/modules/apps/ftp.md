@@ -1,6 +1,6 @@
 # FTP (`sdk/ftp/`, `/sys/sh/ftp`, `/sys/wm/ftpwin`, task 17.2)
 
-The FTP client library and the two programs on it: the command-line client `ftp` (17.2b, `programs/sh/ftp/`) and the two-pane GUI client `ftpwin` (17.2c, `programs/wm/ftpwin/`). Behavior: `doc/developer/ftp.md` (the library), `doc/user/apps/shell/ftp.md` and `doc/user/apps/gui/ftp.md` (the programs), all written by DEVELOP.
+The FTP client library and the two programs on it: the command-line client `ftp` (17.2b, `programs/sh/ftp/`) and the two-pane GUI client `ftpwin` (17.2c, `programs/wm/ftpwin/`). Behavior: `doc/developer/ftp.md` (the library), `doc/user/apps/shell/ftp.md` and `doc/user/apps/gui/ftpwin.md` (the programs), all written by DEVELOP.
 
 ## Code map
 

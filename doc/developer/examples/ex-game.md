@@ -4,8 +4,8 @@ A small game in about thirty lines: a square you steer with the arrow keys and
 a coin to catch. The script only defines callbacks; `game.run()` opens the
 window and runs the loop. Run it with `lua catch.lua`, or with the
 [`game`](../../user/apps/gui/game.md) program, which also takes a folder with a
-`main.lua`. The whole story of the library is in [Games in Lua](../../game/lua.md)
-and the [tutorial](../../game/tutorial.md); the same game in C is in the
+`main.lua`. The whole story of the library is in [Games in Lua](../../game/game-lua.md)
+and the [tutorial](../../game/game-tutorial.md); the same game in C is in the
 tutorial.
 
 ## Example

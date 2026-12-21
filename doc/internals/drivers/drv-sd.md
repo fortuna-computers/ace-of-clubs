@@ -2,7 +2,7 @@
 
 SD card driver: the card as a block device, an array of 512-byte sectors.
 
-The card sits on SPI3 (pins in .claude/modules/kernel/drivers.md). The board
+The card sits on SPI3 (pins in [Hardware](../hardware.md)). The board
 boots without a card: sd_init() only sets up the bus, and sd_start()
 talks to the card when someone needs it (kshell's `sd`, the fs module).
 

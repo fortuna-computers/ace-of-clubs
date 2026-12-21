@@ -1,7 +1,6 @@
 # ipc.h
 
-IPC: message queues for processes to talk to each other (task 6.3,
-DECISIONS 2026-12-06 "IPC message queues"; .claude/modules/kernel/ipc.md).
+IPC: message queues for processes to talk to each other.
 
 A queue holds whole messages, oldest first. Each queue has a POSIX name
 ("/jobs") in one table for the whole system, listed as files in the

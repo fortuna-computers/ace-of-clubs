@@ -10,7 +10,7 @@ read, write, lseek and close work the same on every kind; each
 kind does them its own way. A file is reference-counted: several fds (0, 1
 and 2 on one terminal) and stdio streams can share it, and it is really
 closed when the last holder lets go. The proc module keeps each process's
-fd table on top of this; see .claude/modules/kernel/files.md.
+fd table on top of this ([Processes](../processes.md)).
 
 Errors are returned as negative errno values.
 
@@ -78,7 +78,7 @@ The most a temporary file (file_open_tmp) holds.
 #define FILE_TMP_MAX (1024 * 1024)
 ```
 
-TLS (task 8.11): upgrade connected TCP socket f to TLS in place, with
+TLS: upgrade connected TCP socket f to TLS in place, with
 session tls (net_tls_new on file_sock(f)), which f takes over in every
 case (freed on failure). Blocks through the handshake even when
 O_NONBLOCK, in the same 10 ms steps, the receive timeout applying

@@ -65,7 +65,7 @@ results, except the ones that return a list, whose only result is the list (so
 
 `tl` also loads `/sys/lualib/lua55.d.tl` as the global environment. It declares what
 Lua 5.5 and 5.4 have and Teal 0.24.8's standard library lacks: the function `warn`.
-Not yet declared: `table.create` and `collectgarbage("param", ...)`, because Teal cannot
+Not declared: `table.create` and `collectgarbage("param", ...)`, because Teal cannot
 extend its built-in `table` and `collectgarbage` from a declaration file.
 
 On the PC, `make teal-check` (in `kernel/`) type-checks the system's Teal

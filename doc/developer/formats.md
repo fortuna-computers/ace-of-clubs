@@ -118,7 +118,7 @@ run `make art`; an error names the image and the pixel (`art: close_box (3,7): i
 
 - A **game** is a Lua script, or a folder with a `main.lua` (and its images and
   sounds beside it): see [`game`](../user/apps/gui/game.md) and
-  [Games in Lua](../game/lua.md). Games in C are programs.
+  [Games in Lua](../game/game-lua.md). Games in C are programs.
 - An **IDE project** is a folder; the IDE keeps no project file. Its Git menu
   works when the folder holds a `.git` folder ([git](../user/apps/shell/git.md)).
 - An **XM** (`.xm`), **MOD** (`.mod`), **WAV** and **MP3** are read by the [audio file

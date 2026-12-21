@@ -5,7 +5,7 @@ one to the graphics card's commands, images in card slots, keyboard and
 mouse input, and a fixed-step loop. Used by each game as
 `ACE_USES = game` (CMake `USES game`; or linked in with `$(ACE_GAME_ONLY)` and
 `ACE_USES = wm`, or `$(ACE_GAME)`, all static; see the [overview](README.md)); the window manager must be running. See the
-[overview](overview.md) for how it works.
+[overview](game-overview.md) for how it works.
 
 There is **one game per process** and the library is not thread-safe (except the sound calls: see [Sound](audio.md)).
 Functions that can fail return -1 and set `errno`; the library also writes
@@ -53,7 +53,7 @@ placed by the window manager, black (color 0) until drawn. `flags` is 0 or
 `GAME_FULLSCREEN`.
 
 With `GAME_FULLSCREEN` the game runs full screen: the card at 320x240, double
-buffered, driven by the game itself (see [Full screen](overview.md#full-screen)).
+buffered, driven by the game itself (see [Full screen](game-overview.md#full-screen)).
 With a window manager running, the game still opens its window, asks the
 window manager to lend it the card, and the desktop freezes until the game
 closes; with none running, the game opens the card directly.
@@ -64,7 +64,7 @@ closes; with none running, the game opens the card directly.
 game runs, also from a callback. It returns when the switch is done. Images
 and their handles survive; the frame being built is dropped, held keys get a
 `GAME_EV_KEY_UP` and the game gets a `GAME_EV_EXPOSE` of the whole area, so
-it redraws (see [Switching](overview.md#switching-between-window-and-full-screen)).
+it redraws (see [Switching](game-overview.md#switching-between-window-and-full-screen)).
 Asking for the state the game is in does nothing and returns 0. Failing
 changes nothing and returns -1 with `errno`: `ENOENT` (leaving full screen
 with no window manager to go back to: the game opened without one, or it is

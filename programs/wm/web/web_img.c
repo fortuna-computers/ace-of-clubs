@@ -8,8 +8,6 @@
 #include <string.h>
 #include <time.h>
 
-#include <image.h>
-
 #include "ui.h"
 #include "web_load.h"
 #include "web_util.h"
@@ -38,6 +36,8 @@ struct web_img {
     item queue[WEB_IMG_MAX];
     int head, tail;                 // queue[head..tail) waits
     slot slots[JOBS];
+    item conv[WEB_IMG_MAX];         // handed to the view's worker, UI_IMAGE_DONE not yet in
+    int nconv;
     int asked, ok, failed, cached, done;
     long long t0;
 };
@@ -80,6 +80,9 @@ static void cancel_all(web_img *m)
         free(s->it.url);
         s->job = NULL;
     }
+    for (int i = 0; i < m->nconv; i++)
+        free(m->conv[i].url);
+    m->nconv = 0;
     for (; m->head < m->tail; m->head++)
         free(m->queue[m->head].url);
     m->head = m->tail = 0;
@@ -115,7 +118,7 @@ static void progress(web_img *m)
 // The summary, once, when every picture of the page has been answered.
 static void maybe_report(web_img *m)
 {
-    if (!m->settled || m->reported || m->asked == 0 || m->head != m->tail || active(m) != 0)
+    if (!m->settled || m->reported || m->asked == 0 || m->head != m->tail || active(m) != 0 || m->nconv != 0)
         return;
     m->reported = true;
     fprintf(stderr, "web: images %s %d ok, %d failed, %d cached in %dms\n", m->base, m->ok, m->failed,
@@ -211,7 +214,8 @@ static void start_more(web_img *m)
     }
 }
 
-// Converts the downloaded file for its box and hands it to the view. true: shown.
+// Hands the downloaded file to the view, which converts it for its box on its worker thread
+// (the result comes with UI_IMAGE_DONE, web_img_done). true: taken.
 static bool show(web_img *m, const item *it, const web_result *res)
 {
     if (res->err != 0 || res->status >= 400 || res->body == NULL || res->body_len == 0) {
@@ -219,18 +223,11 @@ static bool show(web_img *m, const item *it, const web_result *res)
                 res->err != 0 ? res->msg : "no picture in the answer");
         return false;
     }
-    void *fvb = NULL;
-    size_t n = 0;
-    if (img_convert(res->body, res->body_len, it->max_w, it->max_h, ui_color(UI_COLOR_FIELD), IMG_DITHER_FS,
-                    &fvb, &n, NULL, NULL) < 0) {
+    if (ui_view_set_image_data(m->view, it->index, res->body, res->body_len) < 0) {
         fprintf(stderr, "web: image %s: can't convert (%s)\n", it->url, strerror(errno));
         return false;
     }
-    bool ok = ui_view_set_image(m->view, it->index, fvb, n) == 0;
-    if (ok)
-        web_cache_put(m->cache, it->url, it->max_w, it->max_h, fvb, n);     // too big or no memory: not kept
-    free(fvb);
-    return ok;
+    return true;
 }
 
 static void on_job(int fd, short revents, void *user)
@@ -244,14 +241,19 @@ static void on_job(int fd, short revents, void *user)
     web_job_finish(s->job, &res);
     item it = s->it;
     s->job = NULL;
-    if (show(m, &it, &res)) {
-        m->ok++;
-        m->done++;
+    bool taken = show(m, &it, &res);
+    if (taken && m->nconv < WEB_IMG_MAX) {
+        m->conv[m->nconv++] = it;     // owns the url until web_img_done
     } else {
-        answer_failed(m, it.index);
+        if (taken) {                  // cannot happen: at most WEB_IMG_MAX pictures a page
+            m->failed++;
+            m->done++;
+        } else {
+            answer_failed(m, it.index);
+        }
+        free(it.url);
     }
     web_result_free(&res);
-    free(it.url);
     progress(m);
     start_more(m);
     maybe_report(m);
@@ -265,4 +267,25 @@ void web_img_settled(web_img *m)
         maybe_report(m);
     else
         progress(m);
+}
+
+void web_img_done(web_img *m, const ui_view_image_done *d)
+{
+    for (int i = 0; i < m->nconv; i++) {
+        item it = m->conv[i];
+        if (it.index != d->index)
+            continue;
+        m->conv[i] = m->conv[--m->nconv];
+        if (d->err == 0 && d->fvb != NULL) {
+            web_cache_put(m->cache, it.url, it.max_w, it.max_h, d->fvb, d->n);   // copies; too big: not kept
+            m->ok++;
+        } else {
+            m->failed++;      // the view answered "no picture" itself
+        }
+        m->done++;
+        free(it.url);
+        progress(m);
+        maybe_report(m);
+        return;
+    }
 }

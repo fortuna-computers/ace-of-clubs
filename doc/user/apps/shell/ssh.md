@@ -17,7 +17,7 @@ else the setting `ssh.user` (`config set ssh.user NAME`); with none of them
 
 Supported: key exchange curve25519-sha256, host keys ssh-ed25519, cipher
 chacha20-poly1305@openssh.com, login by password or keyboard-interactive (three
-tries). Not supported yet: key login, `-i`, `-o`, port forwarding, rekeying (a
+tries). Not supported: key login, `-i`, `-o`, port forwarding, rekeying (a
 server that asks to rekey ends the session).
 
 With no COMMAND and a terminal on stdin, `ssh` asks for a pty (TERM from the

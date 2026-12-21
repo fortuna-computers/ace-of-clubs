@@ -60,4 +60,4 @@ enters [kshell](kshell.md), a small monitor for emergencies and debugging. Type
 | `/sd` | the SD card |
 | `/sd/home` | your home directory (`$HOME`) |
 
-More in [Files and volumes](files.md).
+More in [Files and volumes](volumes.md).

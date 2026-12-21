@@ -11,9 +11,9 @@ main(). Each load is a separate copy; nothing is shared between processes.
 A program, a library or a module may need shared libraries (DT_NEEDED
 entries; a name without / is /sys/lib/<name>): they are loaded first, one
 copy per process, kept with the program's image and freed with it
-(.claude/modules/kernel/loader.md "Shared libraries (16.58)").
+([Shared libraries](../../developer/shared-libraries.md)).
 
-A module (a shared object such as a Lua C module, .claude/modules/kernel/loader.md)
+A module (a shared object such as a Lua C module)
 is loaded into a program's process the same way, its names resolved against
 the program's exported functions first, then the kernel's table.
 

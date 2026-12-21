@@ -1,6 +1,6 @@
 # Games
 
-Small games for the window manager, written on the [game library](../../../game/overview.md).
+Small games for the window manager, written on the [game library](../../../game/game-overview.md).
 Each one opens a 320x240 window. Start them from the Start menu's **Games**
 submenu, or from the shell (they are in `/sys/games`, not on the `PATH`).
 

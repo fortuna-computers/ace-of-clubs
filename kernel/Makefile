@@ -92,7 +92,7 @@ endif
 
 .DEFAULT_GOAL := all
 
-.PHONY: idf-env art all check flash serial run monitor menuconfig size test test-all teal-check test-sdk examples-test board-test board-test-off bear netlist reset erase clean distclean
+.PHONY: idf-env art all check flash serial run monitor menuconfig size test test-all teal-check test-sdk examples-test doc-check board-test board-test-off bear netlist reset erase clean distclean
 
 idf-env:
 	@command -v idf.py > /dev/null || { \
@@ -166,6 +166,10 @@ board-test-off:
 # SDK, Lua blocks parsed. Not part of `make test`, except the checker's own test.
 examples-test:
 	@python3 ../test/examples/check.py --build $(abspath $(HOST_BUILD))/examples
+
+# The links of doc/ (kernel/tools/doc-links.py): files, anchors, README lists, unique names.
+doc-check:
+	@python3 tools/doc-links.py
 
 test-sdk:
 	@if ! command -v xtensa-esp32s3-elf-gcc >/dev/null; then \

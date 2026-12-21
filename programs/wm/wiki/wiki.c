@@ -122,6 +122,13 @@ static struct {
         char url[IMG_URL_MAX];
     } img_wait[IMG_PER_PAGE];
     int img_nwait, img_job;
+    // Handed to the view's worker (ui_view_set_image_data) and not yet answered by UI_IMAGE_DONE:
+    // the picture's index and URL, to cache the first conversion per URL. Full: not cached.
+    struct img_conv {
+        int index;
+        char url[IMG_URL_MAX];
+    } img_conv[IMG_PER_PAGE];
+    int img_nconv;
     int img_queued, img_done;   // this article: downloads started, finished
     long long img_t0;
     bool sections_once;   // the next load() goes by sections whatever the option says (18.11.2)
@@ -422,6 +429,7 @@ static void images_new_page(void)
 {
     http_fetch_clear(app.imgs);
     app.img_nwait = 0;
+    app.img_nconv = 0;
     app.img_queued = app.img_done = 0;
     app.img_t0 = 0;
 }
@@ -483,7 +491,8 @@ static void on_image(ui_widget *w, int event, void *arg, void *user)
     snprintf(q->url, sizeof q->url, "%s", url);
 }
 
-// A picture arrived: convert it once per box asked for, show it, keep the first conversion.
+// A picture arrived: hand it to the view's worker once per box asked for (it converts off the UI
+// thread; UI_IMAGE_DONE keeps the first conversion, see on_image_done).
 static void got_image(const http_fetch_result *r)
 {
     const char *url = NULL;
@@ -493,24 +502,15 @@ static void got_image(const http_fetch_result *r)
     if (url == NULL)
         return;
     const char *why = r->status != 200 ? (r->status == 0 ? r->err : "HTTP error") : r->truncated ? "over 1 MB" : "";
-    int iw = 0, ih = 0;
-    bool cached = false;
     for (int i = 0; i < app.img_nwait; i++) {
         struct img_wait *q = &app.img_wait[i];
         if (q->job != r->tag)
             continue;
-        void *fvb = NULL;
-        size_t fn = 0;
-        int pw = 0, ph = 0;
-        if (why[0] == '\0' && img_info(r->body, r->len, &iw, &ih) == 0
-            && img_convert(r->body, r->len, q->max_w < iw ? q->max_w : iw, q->max_h < ih ? q->max_h : ih,
-                           ui_color(UI_COLOR_FIELD), IMG_DITHER_FS, &fvb, &fn, &pw, &ph) == 0) {
-            ui_view_set_image(app.view, q->index, fvb, fn);   // a failure answers too: [alt]
-            if (!cached) {
-                cached = true;
-                wiki_imgcache_put(app.img_cache, url, fvb, fn);   // takes fvb
-            } else {
-                free(fvb);
+        if (why[0] == '\0' && ui_view_set_image_data(app.view, q->index, r->body, r->len) == 0) {
+            if (app.img_nconv < IMG_PER_PAGE) {
+                struct img_conv *c = &app.img_conv[app.img_nconv++];
+                c->index = q->index;
+                snprintf(c->url, sizeof c->url, "%s", url);
             }
         } else {
             if (why[0] == '\0')
@@ -529,6 +529,30 @@ static void got_image(const http_fetch_result *r)
     app.img_done++;
     if (app.img_nwait == 0 && app.img_done > 0)
         fprintf(stderr, "wiki: images %d in %lld ms\n", app.img_done, now_ms() - app.img_t0);
+}
+
+// The worker converted a picture: keep the first shown conversion of each URL.
+static void on_image_done(ui_widget *w, int event, void *arg, void *user)
+{
+    (void)w;
+    (void)event;
+    (void)user;
+    const ui_view_image_done *d = arg;
+    for (int i = 0; i < app.img_nconv; i++) {
+        if (app.img_conv[i].index != d->index)
+            continue;
+        const char *url = app.img_conv[i].url;
+        size_t have;
+        if (d->fvb != NULL && wiki_imgcache_get(app.img_cache, url, &have) == NULL) {
+            void *copy = malloc(d->n);
+            if (copy != NULL) {
+                memcpy(copy, d->fvb, d->n);
+                wiki_imgcache_put(app.img_cache, url, copy, d->n);   // takes copy
+            }
+        }
+        app.img_conv[i] = app.img_conv[--app.img_nconv];
+        return;
+    }
 }
 
 static void on_images(int fd, short revents, void *user)
@@ -1731,6 +1755,7 @@ static bool build(void)
     ui_on(app.view, UI_LINK, on_link, NULL);
     ui_on(app.view, UI_LOADED, on_loaded, NULL);
     ui_on(app.view, UI_IMAGE, on_image, NULL);
+    ui_on(app.view, UI_IMAGE_DONE, on_image_done, NULL);
     ui_on(app.tabbar, UI_CHANGED, on_tabs, NULL);
     ui_on(app.tabbar, UI_TAB_CLOSE, on_tabs, NULL);
     ui_on(app.split, UI_SPLIT_LAYOUT, on_split, NULL);

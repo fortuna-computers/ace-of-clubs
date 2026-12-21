@@ -30,3 +30,6 @@ void web_img_request(web_img *m, const ui_view_image_req *r);
 // The layout is done: the requests are all in. Starts the fetching; writes the "web: images"
 // line when nothing is left to fetch.
 void web_img_settled(web_img *m);
+// The view's UI_IMAGE_DONE: a picture handed to its worker is shown or failed. Counts it and keeps
+// the converted picture in the cache. An index this does not know (an old page) is ignored.
+void web_img_done(web_img *m, const ui_view_image_done *d);

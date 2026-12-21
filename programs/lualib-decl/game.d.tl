@@ -1,4 +1,4 @@
--- Teal declarations for /sys/lualib/game.so (doc/game/lua.md).
+-- Teal declarations for /sys/lualib/game.so (doc/game/game-lua.md).
 
 -- The callbacks the game loop calls; all optional. A script can annotate its
 -- own table: local cb: game.Callbacks = { update = function(dt: number) end }.

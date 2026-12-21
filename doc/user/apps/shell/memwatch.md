@@ -23,10 +23,8 @@ With `-l FILE`, it appends one CSV line every `SECONDS` (default 60, 1 to 86400)
 
 To read such a log: a step down in `int_free` is one event; a steady slope is a leak.
 
+The same numbers come from [`ace_mem_info`](../../../developer/ace/ace-mem.md) and [`ace_proc_list`](../../../developer/ace/ace-proc.md#ace_proc_list).
+
 ## Exit status
 
 0 on success, 1 when the file cannot be opened or written, 2 on a usage error.
-
-## See also
-
-[`ace_mem_info`](../../../developer/ace/ace-mem.md), [`ace_proc_list`](../../../developer/ace/ace-proc.md#ace_proc_list)

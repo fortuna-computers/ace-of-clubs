@@ -4,7 +4,7 @@ I2S audio output: the PCM5102 DAC (headphones) and the NS4168 amplifier
 (speaker), which share one I2S output.
 
 Fixed 44.1 kHz, 16-bit Philips data. The slot width follows the speaker
-setting (16.39b): speaker on = 16-bit slots (the NS4168 is clean there and
+setting: speaker on = 16-bit slots (the NS4168 is clean there and
 silent at 32), speaker off = 32-bit slots (the only width the PCM5102 plays
 clean). So the headphones play only with the speaker off. The clocks run from i2s_out_init() on and the
 DMA sends silence when nobody writes, so the DAC never sees the clocks stop

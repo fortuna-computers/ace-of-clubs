@@ -5,8 +5,7 @@ to the card and the card's events back, whole. What the bytes mean is the
 card's client library (sdk/fortuna_client/, vendored): programs build
 commands with it and parse events with it; the kernel uses it only for
 its own few commands (mode switch, info query) and to frame events.
-Below it, drivers/gpu.h is the byte pipe. See
-.claude/modules/kernel/gfx.md.
+Below it, drivers/gpu.h is the byte pipe ([gpu.h](../drivers/drv-gpu.md)).
 
 One lock keeps each write whole (never interleaved with another's), and
 a reader task takes the card's events (on IRQ) into a ring that the one

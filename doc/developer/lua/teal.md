@@ -293,7 +293,7 @@ win.onclose = function(w: ui.Window) w:destroy() end
 ui.run()
 ```
 
-A game skeleton (the `game` library, [game.lua](../../game/lua.md)). It is checked
+A game skeleton (the `game` library, [game.lua](../../game/game-lua.md)). It is checked
 here and runs with `tl run`; running a `.tl` file straight with the `game`
 program is coming:
 

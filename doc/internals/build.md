@@ -22,6 +22,7 @@ source load-esp32.sh     # in kernel/
 | `make test-all` | every host unit test, whether or not it changed |
 | `make art` | the UI art sheet into C files ([File formats](../developer/formats.md#ui-art-sheet)); needs Pillow |
 | `make examples-test` | the inline examples of `doc/` |
+| `make doc-check` | the links of `doc/`: files, anchors, README lists, unique names |
 | `make board-test` | the board test battery over the UART |
 | `make board-test-off` | turn test mode off and reboot (for a board a killed run left in it) |
 | `make reset`, `make erase`, `make clean` | restart, erase the flash, clean |
@@ -93,7 +94,7 @@ checks that a program using a library's variable is refused (`test/sdk-libvar/`)
   line editor, paths, memory lists, pipes, the Wi-Fi retry policy, the widget
   library's logic and so on) built with the PC's compiler, with no board and no
   ESP-IDF. With the ESP-IDF environment loaded it also checks the SDK's two recipes
-  and runs the examples checker's self-test.
+  and runs the self-tests of the examples checker and the link checker.
   It is incremental and parallel: each test leaves a stamp `build/host/<test>.ok`
   and reruns only when its sources, a header they include or a file it reads
   changed (so a run after a small change takes seconds). `make test-all` reruns
@@ -106,12 +107,16 @@ checks that a program using a library's variable is refused (`test/sdk-libvar/`)
   under 128 MB. The rules are in `test/host.mk`: to add a host test, add one block there
   (its sources, flags and libraries) and its name in `TESTS`.
 - **`make examples-test`** builds and parses the inline examples of `doc/`.
-- **`make board-test`** (`test/board/`, about 4 minutes) drives `sh` over the UART
+- **`make doc-check`** (`kernel/tools/doc-links.py`, standard library only) lists the
+  links of `doc/` that point to a missing file or heading, the pages that no README
+  lists and the duplicate file names, as `file:line: message`; it exits 1 if it finds
+  any. `make test` runs its self-test.
+- **`make board-test`** (`test/board/`, about 36 minutes) drives `sh` over the UART
   from a PC through the CH340 and checks what the board does; see
   `test/board/README.md`.
 
 ## Documentation
 
 `doc/` is the single source of truth for the documentation; there is no site
-generator. It is browsed on GitHub, and a copy is meant to be built into the
-firmware for the Help application.
+generator. It is browsed on GitHub, and `rom.cmake` copies it into the firmware's ROM disk
+(`/sys/doc`) for the Help application.

@@ -14,12 +14,13 @@
    | graphics card | `gpu_init` (the bus and pins), `gfx_init`: the card is put in terminal mode, so it shows the UART terminal. A missing card is no error |
    | screen | clear it, hiding the boot ROM's lines |
    | clock | `i2c_init`, `ds1307_init`, `clock_load`: the system clock is set from the clock chip. If the chip was never set, the date and time are asked |
+   | audio output | `i2s_out_init`: the I2S output starts (silence) and the speaker turns on |
    | file systems | `fs_mount_root` (`/`), `fs_mount_rom` (`/sys`), `ipc_init` (`/mq`) |
-   | SD card | `sd_init`; if a card is present, `fs_mount_sd` mounts `/sd`, `/sd2`... Booting without a card is fine |
-   | audio | `i2s_out_init`: the I2S output starts (silence) and the speaker turns on |
+   | SD card | `sd_init`; if a card is present, `fs_mount_sd` mounts `/sd`, `/sd2`... Booting without a card is fine. Then the settings kept on the card apply: `clock.utc_offset` and `gpu.clock_khz` |
    | mixer | `audio_init`, after the SD card: reads the saved volume and speaker (`/sd/var/volume`, `/sd/var/speaker`) and starts the mixer task |
    | network | `net_init`: Wi-Fi starts, using the settings from the card; connecting goes on in the background |
    | processes | `proc_init`, `kshell_init` (the kshell task and the BOOT button) |
+   | test mode | when it is on, a line says so: `/sd/etc/system.conf` is ignored and the session is `sh` ([kshell](../user/kshell.md)) |
    | `init` | `proc_spawn_file("/sys/init")` becomes process 1 |
 
 3. **`init`** (`programs/init/`) sets `PATH` and `HOME`, starts `sh` on the

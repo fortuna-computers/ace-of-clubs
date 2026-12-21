@@ -914,6 +914,14 @@ static void on_image(ui_widget *w, int event, void *arg, void *user)
     web_img_request(app.img, arg);
 }
 
+static void on_image_done(ui_widget *w, int event, void *arg, void *user)
+{
+    (void)w;
+    (void)event;
+    (void)user;
+    web_img_done(app.img, arg);
+}
+
 static void img_status(const char *text)
 {
     ui_widget_set_text(app.status, text);
@@ -1079,6 +1087,7 @@ int main(int argc, char **argv)
     ui_on(app.md, UI_LINK, on_link, NULL);
     ui_on(app.md, UI_FORM, on_form, NULL);
     ui_on(app.md, UI_IMAGE, on_image, NULL);
+    ui_on(app.md, UI_IMAGE_DONE, on_image_done, NULL);
     ui_on(app.md, UI_LOADED, on_loaded, NULL);
     ui_on(app.addr, UI_ACTIVATE, on_addr, NULL);
     ui_on(app.win, UI_MENU, on_menu, NULL);

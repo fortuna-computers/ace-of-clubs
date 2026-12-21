@@ -5,8 +5,7 @@ time on its coin cell while the computer is off.
 
 Mechanism only: the driver reads and writes the chip's calendar as a
 struct tm. Copying it into the system clock (time()) is the clock
-module's job (clock.h). The chip has no time zone; it holds whatever time
-was written, which is local time (see DECISIONS.md, Real-time clock).
+module's job (clock.h). The chip has no time zone; the system writes UTC to it.
 
 Kernel-internal interface (not available to programs; programs use the calls in [Ace of Clubs headers](../../developer/ace/README.md) and the [POSIX headers](../../developer/posix/README.md)). Functions return `esp_err_t` (`ESP_OK` or an error) or `-errno`, as each description says.
 

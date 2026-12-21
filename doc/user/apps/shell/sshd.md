@@ -106,6 +106,8 @@ One line per event on standard error: start (port and host key fingerprint), con
 OK (method, and the key's comment), login failed, the session (`shell` or `exec` with the first 80
 characters of the command), the exit status, closed. Passwords are never logged.
 
+The other remote-access servers are [telnetd](telnetd.md) and [httpd](httpd.md); [ssh](ssh.md) is the client; [init](init.md#services) can start it at boot.
+
 ## Options
 
 | Option | Meaning |
@@ -124,7 +126,3 @@ characters of the command), the exit status, closed. Passwords are never logged.
 
 0 never (it runs until killed), 1 for a setup error (no SD card, nothing to log in with, an unreadable
 host key, a bad setting, the port can't be bound), 2 for a usage error.
-
-## See also
-
-[ssh](ssh.md), [telnetd](telnetd.md), [httpd](httpd.md), [init](init.md#services)

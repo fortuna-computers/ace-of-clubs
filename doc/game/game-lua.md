@@ -5,7 +5,7 @@
 functions in `game.graphics`, `game.keyboard`, `game.mouse`, `game.timer`,
 `game.window` and `game.event`. It is a subset with its own names (it is not
 called `love`), over the same window and card as the C library
-([overview](overview.md), [game.h](game-h.md)). The window manager must be
+([overview](game-overview.md), [game.h](game-h.md)). The window manager must be
 running.
 
 ```lua
@@ -194,7 +194,7 @@ sounds are gone at the end of `game.run`.
 
 ## Example
 
-Catch (the [tutorial](tutorial.md)'s game) for `game`: move the paddle with
+Catch (the [tutorial](game-tutorial.md)'s game) for `game`: move the paddle with
 the arrow keys and catch the stars. It is on the device as
 `/sys/demos/catch/main.lua`; run it with `game /sys/demos/catch`.
 

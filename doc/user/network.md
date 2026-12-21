@@ -55,13 +55,13 @@ gets an address. See [ntp](apps/shell/ntp.md).
 | [`ssh`](apps/shell/ssh.md) | an SSH client: a remote shell or command |
 | [`fetch`](apps/shell/fetch.md) | HTTP and HTTPS downloads, like `curl` |
 | [`ftp`](apps/shell/ftp.md) | an FTP client: URLs and an `ftp>` prompt |
-| [FTP window](apps/gui/ftp.md) | the same in a two-pane window |
+| [FTP window](apps/gui/ftpwin.md) | the same in a two-pane window |
 | [`gopher`](apps/shell/gopher.md) | a Gopher browser |
-| [Gopher window](apps/gui/gopher.md) | the same in a window |
+| [Gopher window](apps/gui/gopherwin.md) | the same in a window |
 
 HTTPS checks the server's certificate against the certificates built into the
 firmware, and compares dates with the clock: if the clock is wrong, HTTPS
-fails. There is no SSH client yet.
+fails.
 
 Programs of your own can use sockets, name lookup and TLS: see the
 [developer documentation](../developer/README.md).

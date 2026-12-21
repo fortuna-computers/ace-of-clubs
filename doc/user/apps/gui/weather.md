@@ -3,7 +3,7 @@
 The weather for a list of places in a window: the current conditions with the feels-like
 temperature first, a 48-hour chart and a 7-day list. The data comes from [Open-Meteo](https://open-meteo.com)
 (free for non-commercial use, no key). The Start menu has it under Internet > Weather. The
-icons and the big digits are drawn by the program itself (placeholders until the UI art sheet, task 9.15).
+icons and the big digits come from the UI art sheet.
 
 ## Usage
 

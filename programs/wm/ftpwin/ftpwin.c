@@ -43,7 +43,7 @@
 #define HID_ESC 0x29
 #define HID_F5 0x3E
 #define HELP_PROG "/sys/wm/help"
-#define HELP_PAGE "user/apps/gui/ftp.md"
+#define HELP_PAGE "user/apps/gui/ftpwin.md"
 
 enum { M_CONNECT = 1, M_DISCONNECT, M_QUIT, M_REFRESH, M_STOP, M_UP, M_HELP, M_UPLOAD, M_DOWNLOAD, M_NEWDIR, M_RENAME, M_DELETE, M_BM_ADD, M_BM_ORG, M_BM_MORE,
        M_BM_FIRST = 100 };   // M_BM_FIRST + i: the i-th bookmark in the menu

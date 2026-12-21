@@ -125,10 +125,10 @@ ui.run()
 
 ## 7. A game: `game`
 
-[`game`](../../game/lua.md) is a small version of LÖVE: you define `update` and
+[`game`](../../game/game-lua.md) is a small version of LÖVE: you define `update` and
 `draw` callbacks and call `game.run()`. Run the file with `lua`, or with the
 [`game`](../../user/apps/gui/game.md) program, which also adds a window title
-and a folder's `main.lua`. The [game tutorial](../../game/tutorial.md) builds a
+and a folder's `main.lua`. The [game tutorial](../../game/game-tutorial.md) builds a
 whole game.
 
 ### Example

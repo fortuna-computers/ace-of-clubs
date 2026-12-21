@@ -1,6 +1,6 @@
 # Gopher (`sdk/gopher/`, `/sys/wm/gopherwin`, task 17.1)
 
-The Gopher library shared by the terminal client `gopher` (8.10, `programs/sh/gopher/`) and the GUI browser `gopherwin` (17.1, `programs/wm/gopherwin/`). Behavior: `doc/developer/gopher.md` (the library), `doc/user/apps/shell/gopher.md` and `doc/user/apps/gui/gopher.md` (the programs). The terminal client's own decisions stay in `modules/kernel/networking.md` (8.10).
+The Gopher library shared by the terminal client `gopher` (8.10, `programs/sh/gopher/`) and the GUI browser `gopherwin` (17.1, `programs/wm/gopherwin/`). Behavior: `doc/developer/gopher.md` (the library), `doc/user/apps/shell/gopher.md` and `doc/user/apps/gui/gopherwin.md` (the programs). The terminal client's own decisions stay in `modules/kernel/networking.md` (8.10).
 
 ## Code map
 

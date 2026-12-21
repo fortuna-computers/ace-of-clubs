@@ -10,7 +10,7 @@ order; a card with no partition table is one volume, /sd. SD mounts are
 read-write. /sys is the read-only ROM disk: flat (no directories), built
 into the firmware from the programs/ folder. / is a read-only directory
 listing the mount points. Names are UTF-8. See
-.claude/modules/kernel/filesystem.md.
+[File systems](../filesystems.md).
 
 Kernel-internal interface (not available to programs; programs use the calls in [Ace of Clubs headers](../../developer/ace/README.md) and the [POSIX headers](../../developer/posix/README.md)). Functions return `esp_err_t` (`ESP_OK` or an error) or `-errno`, as each description says.
 

@@ -1060,7 +1060,7 @@ test_ui_view_select_LDFLAGS = -fsanitize=undefined
 
 # --- Checks that are not a compiled test ------------------------------------
 
-CHECKS = mkrom screenshot art luamanual vtdump examples-selftest sdk
+CHECKS = mkrom screenshot art luamanual vtdump examples-selftest doclinks sdk
 
 # mkrom.py refuses a duplicate name, a missing source and an image over --max-size.
 $(B)/mkrom.ok: tools/mkrom.py tools/test_mkrom.py fs/test/rom_fixture/manifest.txt $(wildcard fs/test/rom_fixture/*)
@@ -1105,6 +1105,11 @@ $(B)/examples-selftest.ok: ../test/examples/check.py
 	@if python3 ../test/examples/check.py --self-test --build $(abspath $(B))/examples-selftest > $(B)/examples-selftest.log 2>&1; \
 	then echo "PASS examples-selftest"; touch $@; \
 	else echo "FAIL examples-selftest"; cat $(B)/examples-selftest.log; rm -f $@; exit 1; fi
+
+$(B)/doclinks.ok: tools/doc-links.py
+	@if python3 -B tools/doc-links.py --self-test > $(B)/doclinks.log 2>&1; \
+	then echo "PASS doclinks"; touch $@; \
+	else echo "FAIL doclinks"; cat $(B)/doclinks.log; rm -f $@; exit 1; fi
 
 # test-sdk (kernel/Makefile) builds sdk/example both ways; it reruns when what it
 # builds changes. Without the toolchain it prints its skip line and writes no stamp.

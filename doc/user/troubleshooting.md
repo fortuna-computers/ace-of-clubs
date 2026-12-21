@@ -84,7 +84,7 @@ sensitive: `A.txt` and `a.txt` are one file.
 **The SD card is not seen.** Only FAT partitions on a card with an MBR
 partition table are read; a GPT card shows as one unreadable slot. Reformat it
 as FAT32 with an MBR table on a PC, or use kshell's `format` (it erases the
-card; see [Files and volumes](files.md)).
+card; see [Files and volumes](volumes.md)).
 
 ## If nothing helps
 

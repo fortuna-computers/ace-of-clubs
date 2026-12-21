@@ -37,4 +37,4 @@ ramdisk create 2M
 cp /sd/big.tar /tmp
 ```
 
-See also: [Files and volumes](../../files.md), [ace/fs.h](../../../developer/ace/ace-fs.md).
+See also: [Files and volumes](../../volumes.md), [ace/fs.h](../../../developer/ace/ace-fs.md).

@@ -2,7 +2,7 @@
 
 Graphics card link: the byte pipe to the Fortuna Graphics Card.
 
-SPI2 in mode 3 (pins in .claude/modules/kernel/drivers.md) plus the card's
+SPI2 in mode 3 (pins in [Hardware](../hardware.md)) plus the card's
 side pins: IRQ (low = events waiting), BUSY (high = the card's receive
 queue is nearly full, or it is defragmenting) and RESYNC (a low pulse
 makes the card drop every unrun byte). Mechanism only: what the bytes

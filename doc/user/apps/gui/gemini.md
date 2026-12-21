@@ -38,7 +38,7 @@ config set gemini home gemini://example.org/
 - **Toolbar**: Back and Forward (greyed when there is nowhere to go), Home, and Reload, which
   reads **Stop** while a page is loading.
 - **Address**: the URL of the page. Type another and press Enter to open it. A `gopher://`
-  address opens [Gopher](gopher.md); an `http://` or `https://` one opens the web browser when
+  address opens [Gopher](gopherwin.md); an `http://` or `https://` one opens the web browser when
   there is one, else it is copied to the clipboard.
 - **Page**: gemtext turned into the look of the Markdown view. Headings (`#`, `##`, `###`),
   list items, quotes, preformatted blocks (a fixed-width font, spaces kept; the alt text is not
@@ -153,7 +153,7 @@ gemlog, each with a description. `gemini` logs `gemini: bookmarks: defaults from
 saves the whole list to `$HOME`, and from then on the defaults are not read again, so a default
 you deleted stays deleted. To get the defaults back, delete `$HOME/.gemini-bookmarks`.
 
-A link to a Gemini page in the [Gopher window](gopher.md) (an `h` item, or an address typed in its
+A link to a Gemini page in the [Gopher window](gopherwin.md) (an `h` item, or an address typed in its
 field) opens in this window.
 
 ## Limits

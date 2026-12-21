@@ -36,7 +36,7 @@ is cancelled with "page too large". A type that web can't show (an image, an arc
 note saying so.
 
 Click a link or Tab to it and press Enter. Links with `#name` scroll to that heading on the same
-page. A `gemini://` link or address opens the Gemini window, and a `gopher://` one the [Gopher window](gopher.md). Links to other schemes (`mailto:`, `ftp:`) say so in the status line and do nothing. Back and
+page. A `gemini://` link or address opens the Gemini window, and a `gopher://` one the [Gopher window](gopherwin.md). Links to other schemes (`mailto:`, `ftp:`) say so in the status line and do nothing. Back and
 Forward keep the last 50 pages and the scroll position of each. The last ten pages (1 MB in
 all, a bigger page is not kept) are also kept in memory: Back and Forward show them at once, at
 their scroll position, with `From memory` in the status line and no network use; the pictures

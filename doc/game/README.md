@@ -12,8 +12,8 @@ A game uses the library as a [shared library](../developer/shared-libraries.md)
 sources (see [Getting started with the SDK](../developer/getting-started-sdk.md)).
 The window manager must be running.
 
-- [Overview](overview.md)
-- [Tutorial: Catch](tutorial.md)
+- [Overview](game-overview.md)
+- [Tutorial: Catch](game-tutorial.md)
 - [game.h](game-h.md)
 - [Sound](audio.md): beep and synth effects
-- [Games in Lua](lua.md): `require "game"`, and the `game` runner; games can also be written in [Teal](../developer/lua/teal.md)
+- [Games in Lua](game-lua.md): `require "game"`, and the `game` runner; games can also be written in [Teal](../developer/lua/teal.md)

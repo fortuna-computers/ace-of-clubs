@@ -2,7 +2,7 @@
 
 Part of the kernel. See [design.md](../../design.md) for the overview.
 
-Unix-style mount points on ESP-IDF's VFS (`/`, `/sys`, `/sd`, `/sd2`..., `/mq`), FAT through FatFs. As users and programs see it: `doc/user/files.md`, `doc/internals/filesystems.md`, `doc/developer/ace/ace-fs.md`; the header: `doc/internals/modules/kernel-fs.md`.
+Unix-style mount points on ESP-IDF's VFS (`/`, `/sys`, `/sd`, `/sd2`..., `/mq`), FAT through FatFs. As users and programs see it: `doc/user/volumes.md`, `doc/internals/filesystems.md`, `doc/developer/ace/ace-fs.md`; the header: `doc/internals/modules/kernel-fs.md`.
 
 Related: [drivers](drivers.md) (SD card), [syscalls](syscalls.md), [kshell](kshell.md) (file commands).
 

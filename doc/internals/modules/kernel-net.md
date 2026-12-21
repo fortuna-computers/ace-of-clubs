@@ -1,6 +1,6 @@
 # net.h and net_abi.h
 
-Networking: Wi-Fi in station mode (task 8.1), on ESP-IDF's Wi-Fi driver
+Networking: Wi-Fi in station mode, on ESP-IDF's Wi-Fi driver
 and lwIP. Programs reach it through <ace/wifi.h> (proc_ace_wifi.c).
 
 One remembered network, kept by the Wi-Fi driver in its own NVS storage.
@@ -84,7 +84,7 @@ failed or wasn't called. Where a call saves wifi.enabled, a failed save
 returns config_set's error (ESP_ERR_NOT_FOUND: no card) after the radio
 has switched anyway.
 
-Sockets (task 8.8): thin wrappers over lwIP's BSD sockets (net_sock.c),
+Sockets: thin wrappers over lwIP's BSD sockets (net_sock.c),
 for the socket file kind (file.h) and the calls programs get
 (proc_sock.c). Nothing outside net/ includes lwIP's socket headers: the
 structs here are the SDK's (sdk/include/sys/socket.h, netdb.h), which
@@ -110,7 +110,7 @@ int net_inet_ntop(int af, const void *src, char *dst, uint32_t size);   // 0, -E
 bool net_inet_aton(const char *cp, uint32_t *addr);   // inet_aton's forms ("10.1"); network order
 ```
 
-NTP (task 8.3): the clock is set from an NTP server with ESP-IDF's SNTP
+NTP: the clock is set from an NTP server with ESP-IDF's SNTP
 client. The chip and the system clock hold UTC (clock.h), so the
 answer goes to clock_set() as it is; clock.utc_offset only sets the zone.
 Settings (config.h), read at boot and again by net_ntp_sync:
@@ -148,7 +148,7 @@ typedef struct {
 } net_ntp_status_t;
 ```
 
-TLS (task 8.11): client sessions on a connected TCP socket, with
+TLS: client sessions on a connected TCP socket, with
 ESP-IDF's mbedTLS (net_tls.c; nothing outside net/ includes its headers).
 The socket file kind (file_sock.c) owns a session and drives it; the
 calls here never wait: -EAGAIN means "not now, the socket isn't ready",
@@ -185,7 +185,7 @@ typedef struct net_tls_info {
 } net_tls_info_t;
 ```
 
-The socket ABI programs see (task 8.8): every number, struct size and
+The socket ABI programs see: every number, struct size and
 field offset the SDK's socket headers (sdk/include/sys/socket.h,
 netinet/in.h, netinet/tcp.h, netdb.h) state. Programs' structs and flags
 pass to lwIP unchanged, so the SDK and lwIP must agree; one translation

@@ -18,7 +18,7 @@ the PDF is
                                      |
  +----------+  UART0  +--------------+---------------+   SPI3   +----------+
  | PC       |<------->|                              |<-------->| microSD  |
- | (CH340,  | "COM"   |   ESP32-S3-DevKitC-1 N16R8   |  + DET   +----------+
+ | (CH340,  | "UART"  |   ESP32-S3-DevKitC-1 N16R8   |  + DET   +----------+
  |  USB-C)  |         |   (CPU, Wi-Fi, 16 MB flash,  |
  +----------+         |    8 MB PSRAM)               |   I2C    +----------+
  +----------+  USB    |                              |<-------->| DS1307   |
@@ -31,7 +31,7 @@ the PDF is
 
 **ESP32-S3-DevKitC-1 (N16R8).** The computer: two Xtensa cores at 240 MHz,
 512 KB of internal RAM, 16 MB of flash and 8 MB of octal PSRAM, and a Wi-Fi radio.
-The board has two USB-C ports. **COM** is a CH340 USB-serial bridge to UART0
+The board has two USB-C ports. **UART** is a CH340 USB-serial bridge to UART0
 (GPIO 43 transmits, GPIO 44 receives): it carries the terminal, and `sh` runs on
 it. **USB** is the chip's native USB (GPIO 19 and 20): the debug console (log
 messages, and the way the board tests drive kshell). The board has its own 3.3 V
@@ -48,7 +48,7 @@ MISO, CMD is MOSI, DAT3 is the chip select. A card-detect switch tells whether a
 card is in.
 
 **Real-time clock.** A DS1307 on the I2C bus, with a 32.768 kHz crystal and a
-CR2032 coin cell, so the time survives power-off. The clock holds local time.
+CR2032 coin cell, so the time survives power-off. The clock chip and the system clock hold UTC; the time zone is a setting ([Configuration](../user/configuration.md)).
 
 **USB hub.** An Adafruit 4-port hub breakout (CH334) takes the keyboard and
 mouse and connects to the Pico's USB.

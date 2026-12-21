@@ -33,7 +33,7 @@
 #define TERM_PROG "/sys/wm/term"
 #define GEMINI_PROG "/sys/wm/gemini"
 #define WEB_PROG "/sys/wm/web"
-#define HELP_PAGE "user/apps/gui/gopher.md"
+#define HELP_PAGE "user/apps/gui/gopherwin.md"
 #define HOME_DEFAULT "gopher://gopher.floodgap.com/"
 #define WIN_W 640
 #define WIN_H 400

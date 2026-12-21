@@ -25,6 +25,8 @@ $ ps | grep sleep
 $ kill 14
 ```
 
+To find a PID, see [ps](ps.md).
+
 ## Errors
 
 An unknown name prints `kill: NAME: bad signal name`. A PID that does not exist prints `kill: kill PID: No such process`.
@@ -32,7 +34,3 @@ An unknown name prints `kill: NAME: bad signal name`. A PID that does not exist 
 ## Exit status
 
 0 when every signal was sent, 1 when one failed or the arguments are wrong.
-
-## See also
-
-[ps](ps.md)

@@ -1,7 +1,6 @@
 # audio.h
 
-Audio mixer (task 11.2c, DECISIONS "Mixer (11.2c)" in
-.claude/modules/kernel/audio.md).
+Audio mixer.
 
 A kernel task adds up the sound sources, applies the master volume, keeps
 the sum from clipping and writes it to the I2S output ([i2s_out.h](../drivers/drv-i2s_out.md)).

@@ -6,7 +6,7 @@
 
 typedef struct help_node {
     char *text;                 // the link text (UTF-8, inline markup dropped)
-    char *page;                 // the link target as written ("user/files.md", "#x" kept)
+    char *page;                 // the link target as written ("user/volumes.md", "#x" kept)
     struct help_node *child;    // first child, NULL: a leaf
     struct help_node *next;     // next sibling
 } help_node;

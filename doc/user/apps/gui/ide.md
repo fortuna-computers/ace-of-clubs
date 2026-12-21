@@ -262,6 +262,6 @@ Yes/no keys also read `1`, `0`, `on`, `off`, `true` and `false`. Keys with no
 page: `tree_width` (160, 80-1024; saved when you drag the bar between the tree
 and the tabs), `width` and `height` (the window's size, saved on exit) and
 `recent1` to `recent8` (the Recent list). The background color of the editor
-and a live preview of the colors are not there yet.
+is not a setting.
 
 The window's size is kept in `[ide] width` and `height` of `system.conf`.

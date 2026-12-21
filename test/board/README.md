@@ -96,6 +96,18 @@ at every boot (`Test mode is on: ...`). Still written on the card outside `/sd/t
 saved volume and speaker (`/sd/var/volume`, `speaker`, `audio.t`), service
 logs (`/sd/var/log/bt-*`, removed after), `pixed.t`'s `/sd/px.fvb`.
 
+## Looking at a live board
+
+`kernel/tools/attach.sh [-k] [-l LOG] [COMMAND[@SECONDS]...]` runs commands on a board that is
+already running and prints the answers, without resetting it: it types into sh over the debug
+USB port (`kshell-drive.sh` does the work). Opening that port leaves the board running (checked
+2026-12-21: no boot banner, uptime and pids keep growing). With no commands it runs `ps` and
+`memwatch`. With `-k` it enters kshell, runs the commands there (default `ps`, `heap`; also
+`tasks`) and types `exit`, so the computer is not left frozen. Use it to inspect a live fault
+such as the out-of-memory state of 16.52 before anything reboots the board. Do not use the UART
+for this (pyserial's open resets the board through the DevKit's auto-reset circuit), and
+`make monitor` may reset it too (idf.py's monitor toggles DTR/RTS on open by default).
+
 ## How it works
 
 - **Ports.** Opening the CH340 resets the board, so that's the first boot.

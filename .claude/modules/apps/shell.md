@@ -43,4 +43,4 @@ Moved from DECISIONS.md (2026-12-13); new entries for this module go here.
 - [x] Name of the full shell: `sh`.
 - [x] Line editing with history, Tab completion, Ctrl-L (2026-12-05; `sh_edit.c`, `sh_complete.c`, DECISIONS). Open: `~` and `$VAR` completion, Ctrl-R search.
 - [ ] `NAME=value cmd` (for one command only) and unexported shell variables: not supported.
-- [ ] `2>`, `2>&1`, `&&`, `||`, scripts (`sh FILE`), `set --`: not yet. (`sh -c` and positional parameters: done, DECISIONS 2026-12-05.)
+- [ ] `&&`, `||`, scripts (`sh FILE`), `set --`: not yet. (`sh -c` and positional parameters: done, DECISIONS 2026-12-05.)

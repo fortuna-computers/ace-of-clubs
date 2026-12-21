@@ -1,9 +1,10 @@
 // The parser: a tokenizer, then a loop that builds the list of pipelines.
+#include <stdio.h>
 #include <string.h>
 
 #include "sh.h"
 
-typedef enum { TOK_WORD, TOK_PIPE, TOK_IN, TOK_OUT, TOK_APPEND, TOK_AMP, TOK_SEMI, TOK_END } tok_t;
+typedef enum { TOK_WORD, TOK_PIPE, TOK_IN, TOK_OUT, TOK_APPEND, TOK_DUP_IN, TOK_DUP_OUT, TOK_AMP, TOK_SEMI, TOK_END } tok_t;
 
 typedef struct {
     const char *p;   // next input character
@@ -39,8 +40,10 @@ static bool copy_quoted(lexer_t *lx)
 
 // The next token; a word is copied raw to lx->out and *word points at it.
 // Returns NULL, or an error message.
-static const char *next_token(lexer_t *lx, tok_t *tok, char **word)
+static const char *next_token(lexer_t *lx, tok_t *tok, char **word, int *fd, int *src)
 {
+    *fd = -1;
+    *src = -1;
     while (is_space(*lx->p))
         lx->p++;
     char c = *lx->p;
@@ -48,9 +51,32 @@ static const char *next_token(lexer_t *lx, tok_t *tok, char **word)
         *tok = TOK_END;
         return NULL;
     }
+    // A lone unquoted digit right before < or > is the fd it redirects.
+    if (c >= '0' && c <= '9' && (lx->p[1] == '<' || lx->p[1] == '>')) {
+        *fd = c - '0';
+        lx->p++;
+        c = *lx->p;
+        if (*fd > 2) {
+            static char msg[40];
+            const char *op = c == '<' ? "<" : lx->p[1] == '>' ? ">>" : lx->p[1] == '&' ? ">&" : ">";
+            snprintf(msg, sizeof msg, "%d%s: only 0, 1 and 2 can be redirected", *fd, op);
+            return msg;
+        }
+    }
     if (is_operator(c)) {
         char c2 = lx->p[1];
         lx->p++;
+        if ((c == '<' || c == '>') && c2 == '&') {
+            // N>&M, N<&M: M is one digit 0-2 ending the word.
+            char d = lx->p[1];
+            bool ends = lx->p[2] == '\0' || is_space(lx->p[2]) || is_operator(lx->p[2]);
+            if (d < '0' || d > '2' || !ends)
+                return c == '<' ? "syntax error: <& needs 0, 1 or 2" : "syntax error: >& needs 0, 1 or 2";
+            *src = d - '0';
+            lx->p += 2;
+            *tok = c == '<' ? TOK_DUP_IN : TOK_DUP_OUT;
+            return NULL;
+        }
         if ((c == '|' || c == '&') && c2 == c)
             return c == '|' ? "|| is not supported yet" : "&& is not supported yet";
         if (c == '>' && c2 == '>') {
@@ -100,7 +126,8 @@ const char *sh_parse(const char *line, sh_line_t *out)
     for (;;) {
         tok_t tok;
         char *word = NULL;
-        const char *err = next_token(&lx, &tok, &word);
+        int fd, src;
+        const char *err = next_token(&lx, &tok, &word, &fd, &src);
         if (err != NULL)
             return err;
 
@@ -141,19 +168,28 @@ const char *sh_parse(const char *line, sh_line_t *out)
             cmd->words[cmd->count++] = word;
             continue;
         }
-        // A redirection: the next token is its file name.
+        // A redirection; all but N>&M are followed by a file name.
+        if (cmd->nredirs == SH_REDIR_MAX)
+            return "too many redirections in one command";
+        sh_redir_t *r = &cmd->redirs[cmd->nredirs++];
+        bool input = tok == TOK_IN || tok == TOK_DUP_IN;
+        r->fd = fd >= 0 ? fd : input ? 0 : 1;
+        r->file = NULL;
+        r->src = src;
+        if (tok == TOK_DUP_IN || tok == TOK_DUP_OUT) {
+            r->kind = SH_REDIR_DUP;
+            continue;
+        }
+        r->kind = tok == TOK_IN ? SH_REDIR_READ : tok == TOK_APPEND ? SH_REDIR_APPEND
+                                                                    : SH_REDIR_WRITE;
         tok_t redirect = tok;
-        err = next_token(&lx, &tok, &word);
+        int fd2, src2;
+        err = next_token(&lx, &tok, &word, &fd2, &src2);
         if (err != NULL)
             return err;
         if (tok != TOK_WORD)
             return redirect == TOK_IN ? "syntax error: < needs a file name"
                                       : "syntax error: > needs a file name";
-        if (redirect == TOK_IN) {
-            cmd->in = word;
-        } else {
-            cmd->out = word;
-            cmd->append = redirect == TOK_APPEND;
-        }
+        r->file = word;
     }
 }

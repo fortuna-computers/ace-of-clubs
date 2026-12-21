@@ -14,19 +14,30 @@
 #define SH_WORDS_MAX     32    // words in one command
 #define SH_CMDS_MAX      8     // commands in one pipeline
 #define SH_PIPELINES_MAX 8     // pipelines in one line (`a; b & c`)
+#define SH_REDIR_MAX     8     // redirections in one command
 
 // The built-in commands, one list for sh.c (X(name) runs cmd_name) and for
 // tab completion (sh_complete.c), so the two can't drift apart.
 #define SH_BUILTINS(X) \
     X(cd) X(pwd) X(exit) X(shift) X(unset) X(set) X(jobs) X(kshell) X(alias) X(unalias)
 
-// One command: its raw words and redirections.
+// One redirection of fd 0, 1 or 2: `< f`, `2> f`, `>> f`, `2>&1`.
+typedef enum { SH_REDIR_READ, SH_REDIR_WRITE, SH_REDIR_APPEND, SH_REDIR_DUP } sh_redir_kind_t;
+
+typedef struct {
+    int fd;                  // the command's fd it changes: 0, 1 or 2
+    sh_redir_kind_t kind;
+    char *file;              // the raw word after the operator (not for DUP)
+    int src;                 // DUP: the fd it becomes a copy of, 0-2
+} sh_redir_t;
+
+// One command: its raw words and its redirections, in the order written
+// (they apply left to right: `>f 2>&1` and `2>&1 >f` differ).
 typedef struct {
     char *words[SH_WORDS_MAX + 1];   // raw, NULL-terminated
     int count;
-    char *in;                         // raw word after <, or NULL
-    char *out;                        // raw word after > or >>, or NULL
-    bool append;                      // >> instead of >
+    sh_redir_t redirs[SH_REDIR_MAX];
+    int nredirs;
 } sh_cmd_t;
 
 // Commands joined by |, run together in one process group.

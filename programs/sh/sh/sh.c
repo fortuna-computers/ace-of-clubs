@@ -72,8 +72,13 @@ typedef struct {
 typedef struct {
     char *argv[SH_WORDS_MAX + 1];
     int argc;
-    char *in, *out;
-    bool append;
+    struct {
+        int fd;
+        sh_redir_kind_t kind;
+        char *file;   // expanded (not for DUP)
+        int src;
+    } redirs[SH_REDIR_MAX];
+    int nredirs;
 } expanded_t;
 
 static sh_line_t line;   // the parsed line; large, so not on the stack
@@ -420,9 +425,9 @@ static int spawn_failed(const char *name, int err)
     return EXIT_CANNOT_RUN;
 }
 
-// Start e with stdin in and stdout out (the shell's fds), in group pgid
+// Start e with fds 0-2 being the shell's fds[0..2], in group pgid
 // (0: a new one) when interactive, else in the shell's. Returns its pid, or -1 with *status set (message shown).
-static pid_t spawn_cmd(const expanded_t *e, int in, int out, int pgid, int *status)
+static pid_t spawn_cmd(const expanded_t *e, const int fds[3], int pgid, int *status)
 {
     char path[PATH_MAX_SH];
     if (!find_program(e->argv[0], path, sizeof path)) {
@@ -439,10 +444,24 @@ static pid_t spawn_cmd(const expanded_t *e, int in, int out, int pgid, int *stat
     }
     err = posix_spawnattr_init(&attr);
     if (err == 0) {
-        if (in != 0)
-            err = posix_spawn_file_actions_adddup2(&actions, in, 0);
-        if (err == 0 && out != 1)
-            err = posix_spawn_file_actions_adddup2(&actions, out, 1);
+        // The kernel composes dup2 actions in order (a source of 0-2 means
+        // the child's current fd), so a shell fd 0-2 that another action
+        // changes is first copied to a temporary above 2 (`2>&1 >f`).
+        int tmp[3] = { -1, -1, -1 };
+        for (int n = 0; n < 3 && err == 0; n++) {
+            if (fds[n] == n)
+                continue;
+            int src = fds[n];
+            if (src <= 2) {
+                tmp[n] = dup(src);
+                if (tmp[n] < 0) {
+                    err = errno;
+                    break;
+                }
+                src = tmp[n];
+            }
+            err = posix_spawn_file_actions_adddup2(&actions, src, n);
+        }
         // Job control (a group per pipeline) only for a user at a
         // terminal; otherwise everything stays in the shell's group, so a
         // Ctrl-C that stops whoever ran it (system(), a pipeline) stops it all.
@@ -453,6 +472,9 @@ static pid_t spawn_cmd(const expanded_t *e, int in, int out, int pgid, int *stat
         pid_t pid;
         if (err == 0)
             err = posix_spawn(&pid, path, &actions, &attr, e->argv, NULL);
+        for (int n = 0; n < 3; n++)
+            if (tmp[n] >= 0)
+                close(tmp[n]);
         posix_spawnattr_destroy(&attr);
         if (err == 0) {
             posix_spawn_file_actions_destroy(&actions);
@@ -468,8 +490,8 @@ static void free_expanded(expanded_t *e)
 {
     for (int i = 0; i < e->argc; i++)
         free(e->argv[i]);
-    free(e->in);
-    free(e->out);
+    for (int i = 0; i < e->nredirs; i++)
+        free(e->redirs[i].file);
     memset(e, 0, sizeof *e);
 }
 
@@ -512,8 +534,16 @@ static bool expand_cmd(const sh_cmd_t *cmd, expanded_t *e)
         }
         e->argc += n;
     }
-    e->append = cmd->append;
-    return expand_file(cmd->in, &e->in) && expand_file(cmd->out, &e->out);
+    for (int i = 0; i < cmd->nredirs; i++) {
+        const sh_redir_t *r = &cmd->redirs[i];
+        e->redirs[e->nredirs].fd = r->fd;
+        e->redirs[e->nredirs].kind = r->kind;
+        e->redirs[e->nredirs].src = r->src;
+        e->nredirs++;   // counted first so free_expanded frees what was expanded
+        if (r->kind != SH_REDIR_DUP && !expand_file(r->file, &e->redirs[e->nredirs - 1].file))
+            return false;
+    }
+    return true;
 }
 
 // NAME=value on its own: set the variable in the shell's environment, which
@@ -528,7 +558,7 @@ static int assign(const sh_pipeline_t *pl)
             return EXIT_USAGE;
         }
     }
-    if (pl->count > 1 || pl->background || cmd->in != NULL || cmd->out != NULL) {
+    if (pl->count > 1 || pl->background || cmd->nredirs > 0) {
         fprintf(stderr, "sh: NAME=value can't be piped, redirected or run with &\n");
         return EXIT_USAGE;
     }
@@ -579,8 +609,8 @@ static int start_pipeline(expanded_t *e, int count, int *pids, int *started, int
             *status = 1;
             break;
         }
-        int out = i < count - 1 ? link[1] : 1;
-        int file_in = -1, file_out = -1;
+        int fds[3] = { in, i < count - 1 ? link[1] : 1, 2 };   // the child's 0-2, as shell fds
+        int opened[SH_REDIR_MAX], nopened = 0;
         // An empty command is refused before its redirections open, so
         // `$UNSET > file` doesn't truncate the file (`> file` alone is a
         // parse error).
@@ -589,18 +619,32 @@ static int start_pipeline(expanded_t *e, int count, int *pids, int *started, int
             fprintf(stderr, "sh: empty command (its words expanded to nothing)\n");
             *status = EXIT_USAGE;
         } else {
-            if (e[i].in != NULL)
-                ok = (file_in = open_redirect(e[i].in, O_RDONLY)) >= 0;
-            if (ok && e[i].out != NULL)
-                ok = (file_out = open_redirect(e[i].out, O_WRONLY | O_CREAT
-                                               | (e[i].append ? O_APPEND : O_TRUNC))) >= 0;
+            // Left to right on the table of the child's three fds.
+            for (int k = 0; k < e[i].nredirs && ok; k++) {
+                int n = e[i].redirs[k].fd;
+                int flags = O_RDONLY;
+                switch (e[i].redirs[k].kind) {
+                case SH_REDIR_DUP:
+                    fds[n] = fds[e[i].redirs[k].src];
+                    continue;
+                case SH_REDIR_WRITE:  flags = O_WRONLY | O_CREAT | O_TRUNC; break;
+                case SH_REDIR_APPEND: flags = O_WRONLY | O_CREAT | O_APPEND; break;
+                case SH_REDIR_READ:   break;
+                }
+                int fd = open_redirect(e[i].redirs[k].file, flags);
+                if (fd < 0) {
+                    ok = false;
+                    break;
+                }
+                opened[nopened++] = fd;
+                fds[n] = fd;
+            }
             if (!ok)
                 *status = 1;
         }
         pid_t pid = -1;
         if (ok)
-            pid = spawn_cmd(&e[i], file_in >= 0 ? file_in : in, file_out >= 0 ? file_out : out,
-                            pgid, status);
+            pid = spawn_cmd(&e[i], fds, pgid, status);
         if (pid > 0) {
             pids[(*started)++] = pid;
             if (pgid == 0)
@@ -610,10 +654,8 @@ static int start_pipeline(expanded_t *e, int count, int *pids, int *started, int
         }
         // The children hold their own copies; the shell keeps none, or a
         // reader would never see end of file.
-        if (file_in >= 0)
-            close(file_in);
-        if (file_out >= 0)
-            close(file_out);
+        for (int k = 0; k < nopened; k++)
+            close(opened[k]);
         if (in != 0)
             close(in);
         if (link[1] >= 0)
@@ -647,7 +689,7 @@ static void run_pipeline(const sh_pipeline_t *pl)
         if (e[i].argc > 0 && find_builtin(e[i].argv[0]) != NULL)
             builtin = find_builtin(e[i].argv[0]);
     if (builtin != NULL) {
-        if (pl->count > 1 || pl->background || e[0].in != NULL || e[0].out != NULL) {
+        if (pl->count > 1 || pl->background || e[0].nredirs > 0) {
             fprintf(stderr, "sh: built-ins (cd, alias, jobs...) can't be piped, redirected "
                     "or run with &\n");
             last_status = EXIT_USAGE;
@@ -656,7 +698,7 @@ static void run_pipeline(const sh_pipeline_t *pl)
             last_status = builtin(e[0].argc, e[0].argv);
             fflush(stdout);
         }
-    } else if (pl->count == 1 && e[0].argc == 0 && e[0].in == NULL && e[0].out == NULL) {
+    } else if (pl->count == 1 && e[0].argc == 0 && e[0].nredirs == 0) {
         last_status = 0;   // only empty expansions: nothing to run
     } else {
         int pids[SH_CMDS_MAX], started, last_pid;

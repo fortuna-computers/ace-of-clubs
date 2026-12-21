@@ -63,21 +63,90 @@ static void test_quotes_hold_operators_and_spaces(void)
     assert(line.pipelines[0].cmds[0].count == 2);
 }
 
+static void check_redir(const sh_cmd_t *c, int k, int fd, sh_redir_kind_t kind, const char *file,
+                        int src)
+{
+    assert(k < c->nredirs);
+    const sh_redir_t *r = &c->redirs[k];
+    assert(r->fd == fd && r->kind == kind);
+    if (file != NULL)
+        assert(strcmp(r->file, file) == 0);
+    assert(r->src == src);
+}
+
 static void test_pipes_and_redirections(void)
 {
     parse_ok("count 3|upper > out.txt");
     sh_pipeline_t *p = &line.pipelines[0];
     assert(p->count == 2);
-    assert(strcmp(p->cmds[0].words[0], "count") == 0 && p->cmds[0].out == NULL);
+    assert(strcmp(p->cmds[0].words[0], "count") == 0 && p->cmds[0].nredirs == 0);
     assert(strcmp(p->cmds[1].words[0], "upper") == 0);
-    assert(strcmp(p->cmds[1].out, "out.txt") == 0 && !p->cmds[1].append);
+    assert(p->cmds[1].nredirs == 1);
+    check_redir(&p->cmds[1], 0, 1, SH_REDIR_WRITE, "out.txt", -1);
     parse_ok("upper <in.txt >>log");
     sh_cmd_t *c = &line.pipelines[0].cmds[0];
-    assert(c->count == 1 && strcmp(c->in, "in.txt") == 0);
-    assert(strcmp(c->out, "log") == 0 && c->append);
-    parse_ok("> a upper > b");   // the last one counts, as in other shells
+    assert(c->count == 1 && c->nredirs == 2);
+    check_redir(c, 0, 0, SH_REDIR_READ, "in.txt", -1);
+    check_redir(c, 1, 1, SH_REDIR_APPEND, "log", -1);
+    parse_ok("> a upper > b");   // both are kept, applied in order
     c = &line.pipelines[0].cmds[0];
-    assert(c->count == 1 && strcmp(c->out, "b") == 0);
+    assert(c->count == 1 && c->nredirs == 2);
+    check_redir(c, 1, 1, SH_REDIR_WRITE, "b", -1);
+}
+
+static void test_fd_redirections(void)
+{
+    parse_ok("a 2>e");
+    sh_cmd_t *c = &line.pipelines[0].cmds[0];
+    assert(c->count == 1 && c->nredirs == 1);
+    check_redir(c, 0, 2, SH_REDIR_WRITE, "e", -1);
+    parse_ok("a 2>>e");
+    check_redir(&line.pipelines[0].cmds[0], 0, 2, SH_REDIR_APPEND, "e", -1);
+    parse_ok("a 1>o 0<i");
+    c = &line.pipelines[0].cmds[0];
+    check_redir(c, 0, 1, SH_REDIR_WRITE, "o", -1);
+    check_redir(c, 1, 0, SH_REDIR_READ, "i", -1);
+    parse_ok("a >o 2>&1");
+    c = &line.pipelines[0].cmds[0];
+    assert(c->nredirs == 2);
+    check_redir(c, 0, 1, SH_REDIR_WRITE, "o", -1);
+    check_redir(c, 1, 2, SH_REDIR_DUP, NULL, 1);
+    parse_ok("a 2>&1 >o");
+    c = &line.pipelines[0].cmds[0];
+    check_redir(c, 0, 2, SH_REDIR_DUP, NULL, 1);
+    check_redir(c, 1, 1, SH_REDIR_WRITE, "o", -1);
+    parse_ok("a >&2 | b 0<&1");
+    check_redir(&line.pipelines[0].cmds[0], 0, 1, SH_REDIR_DUP, NULL, 2);
+    check_redir(&line.pipelines[0].cmds[1], 0, 0, SH_REDIR_DUP, NULL, 1);
+    parse_ok("a 2>&1&");   // the digit ends the redirection
+    assert(line.pipelines[0].background);
+    // Only a lone unquoted digit right before the operator is an fd.
+    parse_ok("echo 2 >f");
+    c = &line.pipelines[0].cmds[0];
+    assert(c->count == 2 && strcmp(c->words[1], "2") == 0);
+    check_redir(c, 0, 1, SH_REDIR_WRITE, "f", -1);
+    parse_ok("echo a2>f");
+    c = &line.pipelines[0].cmds[0];
+    assert(c->count == 2 && strcmp(c->words[1], "a2") == 0);
+    check_redir(c, 0, 1, SH_REDIR_WRITE, "f", -1);
+    parse_ok("echo \"2\">f");
+    c = &line.pipelines[0].cmds[0];
+    assert(c->count == 2 && strcmp(c->words[1], "\"2\"") == 0);
+    check_redir(c, 0, 1, SH_REDIR_WRITE, "f", -1);
+}
+
+static void test_fd_redirection_errors(void)
+{
+    parse_fails("a 3>f", "3>: only 0, 1 and 2 can be redirected");
+    parse_fails("a 5<f", "5<: only 0, 1 and 2 can be redirected");
+    parse_fails("a 4>>f", "4>>: only 0, 1 and 2 can be redirected");
+    parse_fails("a 2>&3", "syntax error: >& needs 0, 1 or 2");
+    parse_fails("a >&-", "syntax error: >& needs 0, 1 or 2");
+    parse_fails("a >&f", "syntax error: >& needs 0, 1 or 2");
+    parse_fails("a 0<&x", "syntax error: <& needs 0, 1 or 2");
+    parse_fails("a 2>", "syntax error: > needs a file name");
+    parse_fails("a >a >b >c >d >e >f >g >h >i", "too many redirections in one command");
+    parse_ok("a >a >b >c >d >e >f >g >h");   // eight fit
 }
 
 static void test_lists_and_background(void)
@@ -271,6 +340,8 @@ int main(void)
     test_words();
     test_quotes_hold_operators_and_spaces();
     test_pipes_and_redirections();
+    test_fd_redirections();
+    test_fd_redirection_errors();
     test_lists_and_background();
     test_syntax_errors();
     test_limits();

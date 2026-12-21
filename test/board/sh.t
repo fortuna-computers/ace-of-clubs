@@ -100,6 +100,33 @@ $ echo to-rom > /sys/x
 ~ sh: /sys/x: .*
 ? *
 
+# --- fd redirections (18.6.2)
+$ ls /nosuch 2> e.txt; grep -c nosuch e.txt
+1
+$ ls /nosuch 2>> e.txt; wc -l < e.txt
+2
+$ rm e.txt; ls /nosuch 2>&1 | wc -l
+1
+$ sh -c 'echo out; echo err >&2' > o.txt 2>&1; wc -l < o.txt
+2
+$ rm o.txt; sh -c 'echo out; echo err >&2' 2>&1 > o.txt | wc -l
+1
+$ cat o.txt
+out
+$ sh -c 'echo oops >&2' 2> e.txt; cat e.txt
+oops
+$ echo 2 > d.txt; cat d.txt
+2
+$! echo x 3> f
+~ sh: 3>: .*
+? *
+$! echo x >&-
+~ sh: .*
+? *
+$ cd / 2> e.txt
+~ sh: built-ins .*
+? *
+
 # --- positional parameters (sh -c)
 $ sh -c 'echo $0 $1 $2 $#' name a b
 name a b 2

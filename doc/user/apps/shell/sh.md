@@ -26,12 +26,29 @@ codes: 127 not found, 126 found but not runnable, 2 a syntax error. A script (a 
 | `a "b c" 'd e' f\ g` | quotes and `\` keep spaces; `"..."` expands `$`, `'...'` does not |
 | `a \| b` | pipe (up to 8 commands) |
 | `< file`, `> file`, `>> file` | redirect input, output, append |
+| `2> file`, `2>> file`, `N< file` | the same for another fd: a digit 0-2 right before the operator, no space |
+| `N>&M`, `N<&M`, `>&2` | make fd N a copy of fd M (0-2); `>&2` is `1>&2` |
 | `a; b` | one after the other |
 | `a &` | run in the background |
 | `NAME=value` | set a variable (all variables are environment variables) |
 | `$NAME`, `${NAME}`, `$?` | a variable, the last exit code |
 | `$0`-`$9`, `${10}`, `$#`, `$@`, `$*` | parameters (with `sh -c`) |
 | `# text` | comment |
+
+Redirections apply left to right, after the pipe is set up, and a command has at most 8:
+
+```
+weather 2>/sd/w.log &       # keep a program's error output in a file
+prog >out 2>&1              # both streams to one file
+prog 2>&1 | less            # both streams through a pipe
+echo oops >&2               # a script's error message
+```
+
+Order matters: `prog >f 2>&1` sends both to `f`, but `prog 2>&1 >f` sends only stdout to `f`
+(stderr goes where stdout was, the terminal or the pipe). `prog >f 2>f` opens `f` twice, so the
+two streams overwrite each other: use `2>&1`. Only fds 0, 1 and 2 exist for a program, so
+`3>f`, `>&3`, `>&-`, `>&file` and `&>` are syntax errors. A digit is an fd only when it is one
+unquoted character touching the operator: `echo 2 >f` and `echo a2>f` write `2` and `a2`.
 
 A line has at most 8 pipelines of at most 8 commands, 32 words per command and
 510 bytes.

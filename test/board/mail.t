@@ -12,19 +12,22 @@ $ mail
 ? 1
 
 # --- the window manager, its log in a file
-$ lua -e 'P = require("posix") f = P.open("wm.log", "w") w = P.spawn({"/sys/wm/wm"}, {stderr = f}) io.open("wm.pid", "w"):write(w) for i = 1, 50 do if P.stat("/mq/wm") then break end P.sleep(0.1) end print(P.stat("/mq/wm") ~= nil)'
-true
+$ lua /sd/tests/bt.lua wm-start
 $ HOME=/sd/tmp/bt
 $ rm -f .mail-password .mail-signature
 
 # --- no [mail] user: the Options dialog opens over the window; Cancel is by hand
 $ config get mail.user; echo ok
 ok
-$ lua -e 'P=require("posix") e=P.open("m1.err","w") w=P.spawn({"/sys/wm/mail"}, {stderr=e}) P.sleep(3) P.wait(P.spawn({"/sys/wm/wm","list"})) P.kill(w,15) P.wait(w) P.sleep(1)'
+$ lua /sd/tests/bt.lua spawn m1 /sys/wm/mail
+$ lua /sd/tests/bt.lua wait-window 'Mail options'
 ...
 ~ window \d+: client \d+, .* "Mail"
 ~ window \d+: client \d+, .* "Mail options"
 ...
+$ lua /sd/tests/bt.lua wait-file m1.err 'No account'
+$ lua /sd/tests/bt.lua stop m1
+$ lua /sd/tests/bt.lua wait-no-window 'Mail options'
 $ cat m1.err
 mail: No account: Mail > Options...
 $ wm list
@@ -34,10 +37,14 @@ $ wm list
 $ config set mail.user nobody@example.com
 $ config set mail.imap 127.0.0.1:5399
 $ printf 'secret\n' > .mail-password
-$ lua -e 'P=require("posix") e=P.open("m2.err","w") w=P.spawn({"/sys/wm/mail"}, {stderr=e}) P.sleep(4) P.wait(P.spawn({"/sys/wm/wm","list"})) P.kill(w,15) P.wait(w) P.sleep(1)'
+$ lua /sd/tests/bt.lua spawn m2 /sys/wm/mail
+$ lua /sd/tests/bt.lua wait-window Mail
 ...
 ~ window \d+: client \d+, .* "Mail"
 ...
+$ lua /sd/tests/bt.lua wait-file m2.err '127.0.0.1'
+$ lua /sd/tests/bt.lua stop m2
+$ lua /sd/tests/bt.lua wait-no-window Mail
 $ cat m2.err
 mail: Connecting...
 ~ mail: 127\.0\.0\.1: .*
@@ -46,10 +53,14 @@ $ wm list
 
 # --- a user but no password: no dialog, a line says what to do
 $ rm -f .mail-password
-$ lua -e 'P=require("posix") e=P.open("m3.err","w") w=P.spawn({"/sys/wm/mail"}, {stderr=e}) P.sleep(3) P.wait(P.spawn({"/sys/wm/wm","list"})) P.kill(w,15) P.wait(w) P.sleep(1)'
+$ lua /sd/tests/bt.lua spawn m3 /sys/wm/mail
+$ lua /sd/tests/bt.lua wait-window Mail
 ...
 ~ window \d+: client \d+, .* "Mail"
 ...
+$ lua /sd/tests/bt.lua wait-file m3.err 'No password'
+$ lua /sd/tests/bt.lua stop m3
+$ lua /sd/tests/bt.lua wait-no-window Mail
 $ cat m3.err
 mail: No password: Mail > Options...
 $ wm list
@@ -57,4 +68,4 @@ $ wm list
 
 # --- clean up
 $ config unset mail.user; config unset mail.imap
-$ lua -e 'P=require("posix") P.kill(tonumber(io.open("wm.pid"):read("a")), 15) P.sleep(1)'
+$ lua /sd/tests/bt.lua wm-stop

@@ -17,8 +17,7 @@ $ term
 ? 1
 
 # --- the window manager, its log in a file
-$ lua -e 'P = require("posix") f = P.open("wm.log", "w") w = P.spawn({"/sys/wm/wm"}, {stderr = f}) io.open("wm.pid", "w"):write(w) for i = 1, 50 do if P.stat("/mq/wm") then break end P.sleep(0.1) end print(P.stat("/mq/wm") ~= nil)'
-true
+$ lua /sd/tests/bt.lua wm-start
 
 # --- a command that ends: the window closes, its status is term's
 $ term -g 10x40 /sd/tests/hello; echo $?
@@ -40,15 +39,14 @@ $ wm list
 ~ client \d+ \(this wm list\): 0 windows.*
 
 # --- the window stays while the command runs; term going away hangs the pty up
-$ lua -e 'P = require("posix") A = require("ace") t = P.spawn({"/sys/wm/term", "-g", "5x20", "/sd/tests/count", "60"}) P.sleep(3) function counting() n = 0 for _, p in ipairs(A.ps()) do if p.name == "count" and p.state == "running" then n = n + 1 end end return n end print("before", counting()) P.kill(t, 15) P.wait(t) P.sleep(1) print("after", counting())'
+$ lua -e 'P = require("posix") A = require("ace") t = P.spawn({"/sys/wm/term", "-g", "5x20", "/sd/tests/count", "60"}) function counting() n = 0 for _, p in ipairs(A.ps()) do if p.name == "count" and p.state == "running" then n = n + 1 end end return n end for i = 1, 50 do if counting() == 1 then break end P.sleep(0.1) end print("before", counting()) P.kill(t, 15) P.wait(t) for i = 1, 50 do if counting() == 0 then break end P.sleep(0.1) end print("after", counting())'
 before	1
 after	0
 $ wm list
 ~ client \d+ \(this wm list\): 0 windows.*
 
 # --- the WM refused nothing
-$ lua -e 'P = require("posix") P.kill(tonumber(io.open("wm.pid"):read("a")), 15) for i = 1, 50 do if not P.stat("/mq/wm") then break end P.sleep(0.1) end print(P.stat("/mq/wm") == nil)'
-true
+$ lua /sd/tests/bt.lua wm-stop
 $ grep -ci 'refused\|error' wm.log
 0
 ? 1

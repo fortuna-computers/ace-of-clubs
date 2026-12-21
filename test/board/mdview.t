@@ -16,14 +16,17 @@ $ mdview page.md
 $ lua -e 'io.open("page.md", "w"):write("# Hello\n\nSome *text* and a [link](#hello).\n\n![pic](/sd/tests/img.png)\n\n![gone](nope.png)\n"):close()'
 
 # --- the window manager, its log in a file
-$ lua -e 'P = require("posix") f = P.open("wm.log", "w") w = P.spawn({"/sys/wm/wm"}, {stderr = f}) io.open("wm.pid", "w"):write(w) for i = 1, 50 do if P.stat("/mq/wm") then break end P.sleep(0.1) end print(P.stat("/mq/wm") ~= nil)'
-true
+$ lua /sd/tests/bt.lua wm-start
 
 # --- the window opens with the file's name, and goes with the program
-$ lua -e 'P=require("posix") e=P.open("mdview.err","w") w=P.spawn({"/sys/wm/mdview", "page.md"}, {stderr=e}) P.sleep(3) P.wait(P.spawn({"/sys/wm/wm","list"})) P.kill(w,15) P.wait(w) P.sleep(1)'
+$ lua /sd/tests/bt.lua spawn mdview /sys/wm/mdview page.md
+$ lua /sd/tests/bt.lua wait-window 'page.md - Viewer'
 ...
 ~ window \d+: client \d+, .* "page.md - Viewer"
 ...
+$ lua /sd/tests/bt.lua wait-file mdview.err 'nope.png'
+$ lua /sd/tests/bt.lua stop mdview
+$ lua /sd/tests/bt.lua wait-no-window 'page.md - Viewer'
 $ wm list
 ~ client \d+ \(this wm list\): 0 windows.*
 
@@ -35,10 +38,14 @@ $ grep -c 'nope.png' mdview.err
 1
 
 # --- an HTML page (17.3d1): the window carries the page's <title>; its pictures are found
-$ lua -e 'P=require("posix") e=P.open("mdview2.err","w") w=P.spawn({"/sys/wm/mdview", "/sys/demos/html/images.html"}, {stderr=e}) P.sleep(10) P.wait(P.spawn({"/sys/wm/wm","list"})) P.kill(w,15) P.wait(w) P.sleep(1)'
+$ lua /sd/tests/bt.lua spawn mdview2 /sys/wm/mdview /sys/demos/html/images.html
+$ lua /sd/tests/bt.lua wait-window 'Images - Viewer'
 ...
 ~ window \d+: client \d+, .* "Images - Viewer"
 ...
+$ lua /sd/tests/bt.lua wait-file mdview2.err 'nothing.png'
+$ lua /sd/tests/bt.lua stop mdview2
+$ lua /sd/tests/bt.lua wait-no-window 'Images - Viewer'
 $ wm list
 ~ client \d+ \(this wm list\): 0 windows.*
 $ grep -c 'img.png\|img.gif\|img.jpg\|img.bmp\|wide.png' mdview2.err
@@ -48,10 +55,15 @@ $ grep -c 'nothing.png' mdview2.err
 1
 
 # --- an HTML page with form controls (17.3f): the window opens and the controls make no error
-$ lua -e 'P=require("posix") e=P.open("mdview3.err","w") w=P.spawn({"/sys/wm/mdview", "/sys/demos/html/forms.html"}, {stderr=e}) P.sleep(8) P.wait(P.spawn({"/sys/wm/wm","list"})) P.kill(w,15) P.wait(w) P.sleep(1)'
+$ lua /sd/tests/bt.lua spawn mdview3 /sys/wm/mdview /sys/demos/html/forms.html
+$ lua /sd/tests/bt.lua wait-window 'HTML forms - Viewer'
 ...
 ~ window \d+: client \d+, .* "HTML forms - Viewer"
 ...
+# the log must stay empty: nothing says the window is done, so a short sleep
+$ sleep 1
+$ lua /sd/tests/bt.lua stop mdview3
+$ lua /sd/tests/bt.lua wait-no-window 'HTML forms - Viewer'
 $ wm list
 ~ client \d+ \(this wm list\): 0 windows.*
 $ grep -c . mdview3.err
@@ -60,18 +72,22 @@ $ grep -c . mdview3.err
 
 # --- a text theme (18.7.1d): `mdview.text_theme dark` opens the same window with nothing on stderr
 $ config set mdview.text_theme dark
-$ lua -e 'P=require("posix") e=P.open("mdview4.err","w") w=P.spawn({"/sys/wm/mdview", "page.md"}, {stderr=e}) P.sleep(3) P.wait(P.spawn({"/sys/wm/wm","list"})) P.kill(w,15) P.wait(w) P.sleep(1)'
+$ lua /sd/tests/bt.lua spawn mdview4 /sys/wm/mdview page.md
+$ lua /sd/tests/bt.lua wait-window 'page.md - Viewer'
 ...
 ~ window \d+: client \d+, .* "page.md - Viewer"
 ...
+# the log must stay empty: nothing says the window is done, so a short sleep
+$ sleep 1
+$ lua /sd/tests/bt.lua stop mdview4
+$ lua /sd/tests/bt.lua wait-no-window 'page.md - Viewer'
 $ config unset mdview.text_theme
 $ grep -vc 'nope.png' mdview4.err
 0
 ? 1
 
 # --- the WM refused nothing
-$ lua -e 'P = require("posix") P.kill(tonumber(io.open("wm.pid"):read("a")), 15) for i = 1, 50 do if not P.stat("/mq/wm") then break end P.sleep(0.1) end print(P.stat("/mq/wm") == nil)'
-true
+$ lua /sd/tests/bt.lua wm-stop
 $ grep -ci 'refused\|error' wm.log
 0
 ? 1

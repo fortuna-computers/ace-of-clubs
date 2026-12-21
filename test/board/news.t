@@ -27,14 +27,20 @@ $ printf '"webPublicationDate":"2026-12-19T10:00:00Z","sectionName":"World news"
 $ printf '{"id":"world/b","webTitle":"Second","webUrl":"https://www.theguardian.com/world/b"}]}}' >> RESP
 
 # --- the window manager, its log in a file
-$ lua -e 'P = require("posix") f = P.open("wm.log", "w") w = P.spawn({"/sys/wm/wm"}, {stderr = f}) io.open("wm.pid", "w"):write(w) for i = 1, 50 do if P.stat("/mq/wm") then break end P.sleep(0.1) end print(P.stat("/mq/wm") ~= nil)'
-true
+$ lua /sd/tests/bt.lua wm-start
 
 # --- the first list is fetched at start: the request, the log line, the window
-$ nc -l 5302 < RESP > REQ & sleep 1; lua -e 'P=require("posix") P.setenv("NEWS_API_URL", "http://127.0.0.1:5302") e=P.open("news.err","w") w=P.spawn({"/sys/wm/news"}, {stderr=e}) P.sleep(5) P.wait(P.spawn({"/sys/wm/wm","list"})) P.kill(w,15) P.wait(w) P.sleep(1)'
+# nc -l has no ready signal
+$ NEWS_API_URL=http://127.0.0.1:5302
+$ nc -l 5302 < RESP > REQ & sleep 1; lua /sd/tests/bt.lua spawn news /sys/wm/news
+...
+$ lua /sd/tests/bt.lua wait-window News
 ...
 ~ window \d+: client \d+, .* "News"
 ...
+$ lua /sd/tests/bt.lua wait-file news.err '200,'
+$ lua /sd/tests/bt.lua stop news
+$ lua /sd/tests/bt.lua wait-no-window News
 $ head -1 REQ | tr -d '\r' | cut -c1-12
 GET /search?
 $ head -1 REQ | grep -c 'api-key=test'
@@ -48,16 +54,20 @@ $ grep -c 'api-key' news.err
 ? 1
 
 # --- a refused port: an error line, the window stays
-$ lua -e 'P=require("posix") P.setenv("NEWS_API_URL", "http://127.0.0.1:5399") e=P.open("news2.err","w") w=P.spawn({"/sys/wm/news"}, {stderr=e}) P.sleep(5) P.wait(P.spawn({"/sys/wm/wm","list"})) P.kill(w,15) P.wait(w) P.sleep(1)'
+$ NEWS_API_URL=http://127.0.0.1:5399
+$ lua /sd/tests/bt.lua spawn news2 /sys/wm/news
+$ lua /sd/tests/bt.lua wait-window News
 ...
 ~ window \d+: client \d+, .* "News"
 ...
+$ lua /sd/tests/bt.lua wait-file news2.err 'news:'
+$ lua /sd/tests/bt.lua stop news2
+$ lua /sd/tests/bt.lua wait-no-window News
 $ cat news2.err
 ~ news: /search\?[^ ]*: .*
 
 # --- the WM refused nothing
-$ lua -e 'P = require("posix") P.kill(tonumber(io.open("wm.pid"):read("a")), 15) for i = 1, 50 do if not P.stat("/mq/wm") then break end P.sleep(0.1) end print(P.stat("/mq/wm") == nil)'
-true
+$ lua /sd/tests/bt.lua wm-stop
 $ grep -ci 'refused\|error' wm.log
 0
 ? 1

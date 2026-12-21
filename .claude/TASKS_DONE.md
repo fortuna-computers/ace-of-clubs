@@ -392,6 +392,7 @@ What the shell (3) needs from the kernel.
 - [x] 16.65c Board runner cuts the cascade when the graphics card is lost: `card_alive()`, reset and recheck after a failed card file, `card lost after X.t` skips and summary line (`test/board/run.py`, README, COVERAGE hand check); done 2026-12-20.
 - [x] 16.65d `bt.lua` wait helper (`programs/tests/bt.lua`, packed in tests.tgz; commands wm-start/stop, spawn, stop, wait-window, wait-no-window, wait-file, wait-exit, wait-port), `bt.t`, `wm.t` and `notepad.t` converted (wm.t ~46 -> 40 s, notepad.t ~20 -> 13 s); README "Waiting", COVERAGE; done 2026-12-20.
 - [x] 16.65e1 Sleeps to waits in `calc chip8 files frotz games geminiwin gopherwin help hexedit i2cgui ide imgview` (`test/board/*.t`); `bt.lua` gained `wait-window-prefix` and `wait-no-window-prefix` for titles with an unknown tail; the `nc -l` sleeps stay, commented; done 2026-12-20.
+- [x] 16.65e2 Sleeps to waits in `ftpwin game mail mdview news pixed rss scrsaver settings synth_app term weather web wificonf wiki` (`test/board/*.t`); logs of started programs are now `NAME.err`; the one-connection servers (`ftpserv -once`, `webserv.lua`, `nc -l`) keep a commented sleep, as do empty-log checks; scrsaver waits for the idle-minutes log line instead of 75 s; ftpwin.t's `export` fixed; weather.t now stops its WM; done 2026-12-20.
 
 ### 17. Internet
 

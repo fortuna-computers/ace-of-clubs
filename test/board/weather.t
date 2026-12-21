@@ -28,14 +28,19 @@ $ HOME=/sd/tmp/wt
 $ WEATHER_API_URL=http://127.0.0.1:5303
 
 # --- the window manager, its log in a file
-$ lua -e 'P = require("posix") f = P.open("wm.log", "w") w = P.spawn({"/sys/wm/wm"}, {stderr = f}) io.open("wm.pid", "w"):write(w) for i = 1, 50 do if P.stat("/mq/wm") then break end P.sleep(0.1) end print(P.stat("/mq/wm") ~= nil)'
-true
+$ lua /sd/tests/bt.lua wm-start
 
 # --- the forecast is fetched at start: the request, the log line, the window
-$ nc -l 5303 < RESP > REQ & sleep 1; lua -e 'P=require("posix") e=P.open("wx.err","w") w=P.spawn({"/sys/wm/weather"}, {stderr=e}) P.sleep(4) P.wait(P.spawn({"/sys/wm/wm","list"})) P.kill(w,15) P.wait(w) P.sleep(1)'
+# nc -l has no ready signal
+$ nc -l 5303 < RESP > REQ & sleep 1; lua /sd/tests/bt.lua spawn wx /sys/wm/weather
+...
+$ lua /sd/tests/bt.lua wait-window Weather
 ...
 ~ window \d+: client \d+, .* "Weather"
 ...
+$ lua /sd/tests/bt.lua wait-file wx.err '200,'
+$ lua /sd/tests/bt.lua stop wx
+$ lua /sd/tests/bt.lua wait-no-window Weather
 $ head -1 REQ | cut -c1-33
 GET /v1/forecast?latitude=-23.547
 $ grep -c 'forecast_hours=48' REQ
@@ -45,10 +50,14 @@ $ cat wx.err
 
 # --- a refused port: an error line, the window stays
 $ WEATHER_API_URL=http://127.0.0.1:5399
-$ lua -e 'P=require("posix") e=P.open("wx2.err","w") w=P.spawn({"/sys/wm/weather"}, {stderr=e}) P.sleep(4) P.wait(P.spawn({"/sys/wm/wm","list"})) P.kill(w,15) P.wait(w) P.sleep(1)'
+$ lua /sd/tests/bt.lua spawn wx2 /sys/wm/weather
+$ lua /sd/tests/bt.lua wait-window Weather
 ...
 ~ window \d+: client \d+, .* "Weather"
 ...
+$ lua /sd/tests/bt.lua wait-file wx2.err 'connect to'
+$ lua /sd/tests/bt.lua stop wx2
+$ lua /sd/tests/bt.lua wait-no-window Weather
 $ cat wx2.err
 ~ weather: GET /v1/forecast: 0, 0 bytes, \d+ ms
 ~ weather: /v1/forecast: connect to 127\.0\.0\.1 port 5399 failed: .*
@@ -61,9 +70,17 @@ Sao Paulo	-23.5475	-46.6361	America/Sao_Paulo
 # until a search (port 5304 has no server: a request would log a failure)
 $ rm /sd/tmp/wt/.weather-places
 $ WEATHER_GEO_URL=http://127.0.0.1:5304
-$ lua -e 'P=require("posix") e=P.open("wx3.err","w") w=P.spawn({"/sys/wm/weather"}, {stderr=e}) P.sleep(4) P.wait(P.spawn({"/sys/wm/wm","list"})) P.kill(w,15) P.wait(w) P.sleep(1)'
+$ lua /sd/tests/bt.lua spawn wx3 /sys/wm/weather
+$ lua /sd/tests/bt.lua wait-window 'Weather settings'
 ...
 ~ window \d+: client \d+, .* "Weather settings"
 ...
+# the log must stay empty: nothing says the window is done, so a short sleep
+$ sleep 1
+$ lua /sd/tests/bt.lua stop wx3
+$ lua /sd/tests/bt.lua wait-no-window 'Weather settings'
 $ cat wx3.err
 $ ls /sd/tmp/wt
+
+# --- the WM goes away (it was left running before)
+$ lua /sd/tests/bt.lua wm-stop

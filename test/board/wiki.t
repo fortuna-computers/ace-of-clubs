@@ -14,20 +14,23 @@ $ wiki
 ? 1
 
 # --- the window manager, its log in a file
-$ lua -e 'P = require("posix") f = P.open("wm.log", "w") w = P.spawn({"/sys/wm/wm"}, {stderr = f}) io.open("wm.pid", "w"):write(w) for i = 1, 50 do if P.stat("/mq/wm") then break end P.sleep(0.1) end print(P.stat("/mq/wm") ~= nil)'
-true
+$ lua /sd/tests/bt.lua wm-start
 
 # --- the window opens with the hint and stays up
-$ lua -e 'P=require("posix") e=P.open("wk.err","w") w=P.spawn({"/sys/wm/wiki"}, {stderr=e}) P.sleep(3) P.wait(P.spawn({"/sys/wm/wm","list"})) P.kill(w,15) P.wait(w) P.sleep(1)'
+$ lua /sd/tests/bt.lua spawn wk /sys/wm/wiki
+$ lua /sd/tests/bt.lua wait-window Wikipedia
 ...
 ~ window \d+: client \d+, .* "Wikipedia"
 ...
+# the log must stay empty: nothing says the window is done, so a short sleep
+$ sleep 1
+$ lua /sd/tests/bt.lua stop wk
+$ lua /sd/tests/bt.lua wait-no-window Wikipedia
 $ cat wk.err | wc -l
 0
 
 # --- the WM refused nothing
-$ lua -e 'P = require("posix") P.kill(tonumber(io.open("wm.pid"):read("a")), 15) for i = 1, 50 do if not P.stat("/mq/wm") then break end P.sleep(0.1) end print(P.stat("/mq/wm") == nil)'
-true
+$ lua /sd/tests/bt.lua wm-stop
 $ grep -ci 'refused\|error' wm.log
 0
 ? 1

@@ -44,8 +44,7 @@ $ game /sys/lualib/game.d.tl
 
 # --- under the WM: a game that quits from update exits 0; an error in update
 # prints the message and a traceback and exits 1
-$ lua -e 'P = require("posix") f = P.open("wm.log", "w") w = P.spawn({"/sys/wm/wm"}, {stderr = f}) io.open("wm.pid", "w"):write(w) for i = 1, 50 do if P.stat("/mq/wm") then break end P.sleep(0.1) end print(P.stat("/mq/wm") ~= nil)'
-true
+$ lua /sd/tests/bt.lua wm-start
 $ game /sd/tests/gamequit
 $ echo $?
 0
@@ -62,8 +61,7 @@ $ game /sd/tests/gameerr
 ~ .*gameerr: boom
 ...
 ? 1
-$ lua -e 'P = require("posix") P.kill(tonumber(io.open("wm.pid"):read("a")), 15) for i = 1, 50 do if not P.stat("/mq/wm") then break end P.sleep(0.1) end print(P.stat("/mq/wm") == nil)'
-true
+$ lua /sd/tests/bt.lua wm-stop
 
 # --- the card is in terminal mode again
 $ /sd/tests/winsize

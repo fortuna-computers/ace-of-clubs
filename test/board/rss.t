@@ -22,14 +22,19 @@ $ printf 'http://127.0.0.1:5301/feed.xml\tTest\n' > /sd/tmp/rt/.rss-feeds
 $ HOME=/sd/tmp/rt
 
 # --- the window manager, its log in a file
-$ lua -e 'P = require("posix") f = P.open("wm.log", "w") w = P.spawn({"/sys/wm/wm"}, {stderr = f}) io.open("wm.pid", "w"):write(w) for i = 1, 50 do if P.stat("/mq/wm") then break end P.sleep(0.1) end print(P.stat("/mq/wm") ~= nil)'
-true
+$ lua /sd/tests/bt.lua wm-start
 
 # --- the first feed is fetched at start: the request, the log line, the window
-$ nc -l 5301 < RESP > REQ & sleep 1; lua -e 'P=require("posix") e=P.open("rss.err","w") w=P.spawn({"/sys/wm/rss"}, {stderr=e}) P.sleep(4) P.wait(P.spawn({"/sys/wm/wm","list"})) P.kill(w,15) P.wait(w) P.sleep(1)'
+# nc -l has no ready signal
+$ nc -l 5301 < RESP > REQ & sleep 1; lua /sd/tests/bt.lua spawn rss /sys/wm/rss
+...
+$ lua /sd/tests/bt.lua wait-window 'RSS Reader'
 ...
 ~ window \d+: client \d+, .* "RSS Reader"
 ...
+$ lua /sd/tests/bt.lua wait-file rss.err '3 items'
+$ lua /sd/tests/bt.lua stop rss
+$ lua /sd/tests/bt.lua wait-no-window 'RSS Reader'
 $ head -1 REQ | tr -d '\r'
 GET /feed.xml HTTP/1.1
 $ cat rss.err
@@ -37,10 +42,14 @@ $ cat rss.err
 
 # --- a refused port: an error line, the window stays
 $ printf 'http://127.0.0.1:5399/feed.xml\tNobody\n' > /sd/tmp/rt/.rss-feeds
-$ lua -e 'P=require("posix") e=P.open("rss2.err","w") w=P.spawn({"/sys/wm/rss"}, {stderr=e}) P.sleep(4) P.wait(P.spawn({"/sys/wm/wm","list"})) P.kill(w,15) P.wait(w) P.sleep(1)'
+$ lua /sd/tests/bt.lua spawn rss2 /sys/wm/rss
+$ lua /sd/tests/bt.lua wait-window 'RSS Reader'
 ...
 ~ window \d+: client \d+, .* "RSS Reader"
 ...
+$ lua /sd/tests/bt.lua wait-file rss2.err 'rss:'
+$ lua /sd/tests/bt.lua stop rss2
+$ lua /sd/tests/bt.lua wait-no-window 'RSS Reader'
 $ cat rss2.err
 ~ rss: http://127\.0\.0\.1:5399/feed\.xml: .*
 
@@ -48,7 +57,11 @@ $ cat rss2.err
 $ mkdir -p /sd/tmp/rt2
 $ rm -f /sd/tmp/rt2/.rss-feeds /sd/tmp/rt2/.rss-read
 $ HOME=/sd/tmp/rt2
-$ lua -e 'P=require("posix") e=P.open("rss3.err","w") w=P.spawn({"/sys/wm/rss"}, {stderr=e}) P.sleep(3) P.kill(w,15) P.wait(w) P.sleep(1)'
+$ lua /sd/tests/bt.lua spawn rss3 /sys/wm/rss
+$ lua /sd/tests/bt.lua wait-window 'RSS Reader'
+...
+$ lua /sd/tests/bt.lua stop rss3
+$ lua /sd/tests/bt.lua wait-no-window 'RSS Reader'
 $ cmp /sd/tmp/rt2/.rss-feeds /sys/etc/rss/feeds
 ? 0
 # nothing was read: no read-state file
@@ -61,8 +74,7 @@ $ cat /sd/tmp/rt/.rss-feeds
 http://127.0.0.1:5399/feed.xml	Nobody
 
 # --- the WM refused nothing
-$ lua -e 'P = require("posix") P.kill(tonumber(io.open("wm.pid"):read("a")), 15) for i = 1, 50 do if not P.stat("/mq/wm") then break end P.sleep(0.1) end print(P.stat("/mq/wm") == nil)'
-true
+$ lua /sd/tests/bt.lua wm-stop
 $ grep -ci 'refused\|error' wm.log
 0
 ? 1

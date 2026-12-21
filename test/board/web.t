@@ -18,28 +18,32 @@ $ web http://127.0.0.1:8099/page.html
 ? 1
 
 # --- the window manager, its log in a file
-$ lua -e 'P = require("posix") f = P.open("wm.log", "w") w = P.spawn({"/sys/wm/wm"}, {stderr = f}) io.open("wm.pid", "w"):write(w) for i = 1, 50 do if P.stat("/mq/wm") then break end P.sleep(0.1) end print(P.stat("/mq/wm") ~= nil)'
-true
+$ lua /sd/tests/bt.lua wm-start
 
 # --- a one-shot server on loopback: logs the request line, answers with a small page
+# a one-shot server: a probe would use up its connection
 $ lua -e 'P=require("posix") f=P.open("srv.log","w") P.spawn({"/sys/sh/lua","-e",[[S=require("socket") s=S.bind("127.0.0.1",8099) s:settimeout(30) c=s:accept() print((c:receive())) io.stdout:flush() repeat h=c:receive() print(h) until h=="" or h==nil io.stdout:flush() c:send("HTTP/1.0 200 OK\r\nContent-Type: text/html\r\nSet-Cookie: acetest=yes; Path=/; Expires=Fri, 01 Jan 2038 00:00:00 GMT\r\n\r\n<title>Ace test</title><h1>Hi</h1><p>text") c:close()]]},{stdout=f}) P.sleep(1)'
 
 # --- no cookie file left from before (the jar is the card's)
 $ rm -f /sd/etc/web/cookies.txt
 
 # --- the window shows the page's title, and goes with the program
-$ lua -e 'P=require("posix") f=P.open("web.log","w") w=P.spawn({"/sys/wm/web","http://127.0.0.1:8099/page.html"},{stderr=f}) P.sleep(5) P.wait(P.spawn({"/sys/wm/wm","list"})) P.kill(w,15) P.wait(w) P.sleep(1)'
+$ lua /sd/tests/bt.lua spawn web /sys/wm/web http://127.0.0.1:8099/page.html
+$ lua /sd/tests/bt.lua wait-window 'Ace test - Web'
 ...
 ~ window \d+: client \d+, .* "Ace test - Web"
 ...
+$ lua /sd/tests/bt.lua wait-file web.err 'web: timing'
+$ lua /sd/tests/bt.lua stop web
+$ lua /sd/tests/bt.lua wait-no-window 'Ace test - Web'
 $ grep -c '^GET /page.html HTTP/1.1' srv.log
 1
 # 17.5c1: the request asks for gzip, and the page's timing line is on stderr
 $ grep -ci '^Accept-Encoding: .*gzip' srv.log
 1
-$ grep -c '^web: timing http://127.0.0.1:8099/page.html connect=[0-9]*ms tls=[0-9]*ms first=[0-9]*ms body=[0-9]*ms (.* KB wire, .* KB) layout=[0-9]*ms$' web.log
+$ grep -c '^web: timing http://127.0.0.1:8099/page.html connect=[0-9]*ms tls=[0-9]*ms first=[0-9]*ms body=[0-9]*ms (.* KB wire, .* KB) layout=[0-9]*ms$' web.err
 1
-$ grep -v "^web: timing\|^web: bookmarks: defaults" web.log | wc -l
+$ grep -v "^web: timing\|^web: bookmarks: defaults" web.err | wc -l
 ~ \s*0
 $ wm list
 ~ client \d+ \(this wm list\): 0 windows.*
@@ -50,22 +54,30 @@ $ rm -f /sd/etc/web/cookies.txt
 
 # 17.5d: a page with one picture; the server answers both requests on ONE connection (keep-alive
 # works end to end), and the picture is shown: the second timing line says "1 ok"
-$ lua -e 'P=require("posix") f=P.open("srv2.log","w") P.spawn({"/sys/sh/lua","/sd/tests/webserv.lua","8098","/sd/tests/img.gif"},{stdout=f}) P.sleep(1)'
-$ lua -e 'P=require("posix") f=P.open("web3.log","w") w=P.spawn({"/sys/wm/web","http://127.0.0.1:8098/pics.html"},{stderr=f}) P.sleep(8) P.kill(w,15) P.wait(w) P.sleep(1)'
-$ cat srv2.log
+$ lua /sd/tests/bt.lua spawn srv2 /sys/sh/lua /sd/tests/webserv.lua 8098 /sd/tests/img.gif
+# webserv.lua takes one connection: a probe would use it up
+$ sleep 1
+$ lua /sd/tests/bt.lua spawn web3 /sys/wm/web http://127.0.0.1:8098/pics.html
+$ lua /sd/tests/bt.lua -t 20 wait-file web3.err 'web: images'
+$ lua /sd/tests/bt.lua stop web3
+$ cat srv2.out
 GET /pics.html HTTP/1.1
 GET /p.gif HTTP/1.1
-$ grep -c '^web: images http://127.0.0.1:8098/pics.html 1 ok, 0 failed, 0 cached in [0-9]*ms$' web3.log
+$ grep -c '^web: images http://127.0.0.1:8098/pics.html 1 ok, 0 failed, 0 cached in [0-9]*ms$' web3.err
 1
-$ grep -v '^web: ' web3.log | wc -l
+$ grep -v '^web: ' web3.err | wc -l
 ~ \s*0
 
 # --- no address: a blank page, the window titled Web
-$ lua -e 'P=require("posix") f=P.open("web2.log","w") w=P.spawn({"/sys/wm/web"},{stderr=f}) P.sleep(3) P.wait(P.spawn({"/sys/wm/wm","list"})) P.kill(w,15) P.wait(w) P.sleep(1)'
+$ lua /sd/tests/bt.lua spawn web2 /sys/wm/web
+$ lua /sd/tests/bt.lua wait-window 'Blank page - Web'
 ...
 ~ window \d+: client \d+, .* "Blank page - Web"
 ...
-$ grep -vc "^web: bookmarks: defaults" web2.log; true
+$ lua /sd/tests/bt.lua wait-file web2.err 'bookmarks: defaults'
+$ lua /sd/tests/bt.lua stop web2
+$ lua /sd/tests/bt.lua wait-no-window 'Blank page - Web'
+$ grep -vc "^web: bookmarks: defaults" web2.err; true
 ~ \s*0
 
 # --- default bookmarks (17.5f): the ROM file is well formed (URL, title and description)
@@ -75,8 +87,7 @@ $ wc -l < /sys/etc/web/bookmarks
 13
 
 # --- the WM refused nothing
-$ lua -e 'P = require("posix") P.kill(tonumber(io.open("wm.pid"):read("a")), 15) for i = 1, 50 do if not P.stat("/mq/wm") then break end P.sleep(0.1) end print(P.stat("/mq/wm") == nil)'
-true
+$ lua /sd/tests/bt.lua wm-stop
 $ grep -ci 'refused\|error' wm.log
 0
 ? 1

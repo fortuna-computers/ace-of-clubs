@@ -95,6 +95,15 @@ ui_widget *ui_view_new(ui_widget *parent, int x, int y, int w, int h, unsigned f
 // and errno EINVAL (not a ui_view).
 int ui_view_set_theme(ui_widget *w, const ui_text_theme *t);
 
+// Says whether the program follows a link (target as written). See ui_view_set_link_check.
+typedef bool (*ui_view_link_check)(const char *target, void *user);
+// The view asks active() once per link of each page it shows (on the UI thread, before the
+// page is first drawn; for ui_view_set_* and ui_view_load_* pages alike) and draws the links
+// it answers false for in the theme's link_off color (UI_COLOR_TEXT_DISABLED without a theme).
+// They stay underlined, Tab stops, and still send UI_LINK. Setting it asks again for the shown
+// page and redraws; NULL: every link is active (the default). 0, or -1 and EINVAL (not a ui_view).
+int ui_view_set_link_check(ui_widget *w, ui_view_link_check active, void *user);
+
 // Copies md (len bytes, need not end in NUL), parses and lays it out, and
 // scrolls to the top. 0, or -1 and errno (ENOMEM; the old page stays).
 int ui_view_set_markdown(ui_widget *w, const char *md, size_t len);

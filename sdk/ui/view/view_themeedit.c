@@ -25,6 +25,7 @@ static const struct {
     { "Background",     offsetof(ui_text_theme, bg),      false },
     { "Text",           offsetof(ui_text_theme, fg),      false },
     { "Link",           offsetof(ui_text_theme, link),    false },
+    { "Inactive link",  offsetof(ui_text_theme, link_off), false },
     { "Heading",        offsetof(ui_text_theme, heading), false },
     { "Code background", offsetof(ui_text_theme, code_bg), false },
     { "Dim",            offsetof(ui_text_theme, dim),     false },
@@ -34,7 +35,7 @@ static const struct {
     { "Italic",         offsetof(ui_text_theme, italic),  true },
 };
 #define NKEYS ((int)(sizeof keys / sizeof keys[0]))
-#define PER_COL (NKEYS / COLS)
+#define PER_COL ((NKEYS + COLS - 1) / COLS)
 
 struct state {
     ui_window *dlg;

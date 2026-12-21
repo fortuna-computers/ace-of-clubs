@@ -598,6 +598,87 @@ static void test_mouse_links(void)
     ui_exit();
 }
 
+// 18.11.3a: links the program does not follow are drawn in another color.
+static bool not_x(const char *target, void *user)
+{
+    (*(int *)user)++;
+    return target[0] != 'x';
+}
+
+// Text draws of s in color c (the log's "text X,Y fF cC ... \"s\"").
+static int drawn_in(const char *s, int c)
+{
+    int n = 0;
+    char want[64];
+    snprintf(want, sizeof want, "\"%s\"", s);
+    for (const char *l = fake_log(); (l = strstr(l, "text ")) != NULL; l++) {
+        const char *end = strchr(l, '\n');
+        size_t len = end != NULL ? (size_t)(end - l) : strlen(l);
+        char line[256];
+        snprintf(line, sizeof line, "%.*s", (int)len, l);
+        char cc[16];
+        snprintf(cc, sizeof cc, " c%d ", c);
+        if (strstr(line, want) != NULL && strstr(line, cc) != NULL)
+            n++;
+    }
+    return n;
+}
+
+static void test_link_check(void)
+{
+    ui_window *win;
+    ui_widget *m = setup(&win, 250, 100);
+    int asked = 0;
+    int on = ui_color(UI_COLOR_HIGHLIGHT), off = ui_color(UI_COLOR_TEXT_DISABLED);
+    assert(on != off);
+    set(m, "[aa](ok) [bb](xno)\n");
+    repaint(m);
+    assert(drawn_in("aa", on) == 1 && drawn_in("bb", on) == 1);   // no check: all active
+    // Set after the page is shown: asked at once, one call per link.
+    assert(ui_view_set_link_check(m, not_x, &asked) == 0 && asked == 2);
+    repaint(m);
+    assert(drawn_in("aa", on) == 1 && drawn_in("bb", off) == 1);
+    // A new page is asked too; the inactive link still sends UI_LINK.
+    set(m, "[bb](xno)\n");
+    assert(asked == 3);
+    click(8, 10);
+    assert(links == 1 && strcmp(last_link, "xno") == 0);
+    // Themed: the theme's link_off.
+    ui_text_theme t = { .bg = 15, .fg = 0, .link = 1, .link_off = 12, .heading = 0, .code_bg = 7,
+                        .dim = 5, .sel_bg = 3, .sel_fg = 15, .bold = -1, .italic = -1, .margin = 4 };
+    strcpy(t.font, "0");
+    assert(ui_view_set_theme(m, &t) == 0);
+    repaint(m);
+    assert(drawn_in("bb", 12) == 1);
+    // NULL: every link active again.
+    assert(ui_view_set_link_check(m, NULL, NULL) == 0);
+    repaint(m);
+    assert(drawn_in("bb", 1) == 1 && drawn_in("bb", 12) == 0);
+    // Not a view.
+    ui_widget *l = ui_label_new(win, 0, 0, 10, 10, "x");
+    quiet(true);
+    assert(ui_view_set_link_check(l, not_x, &asked) == -1 && errno == EINVAL);
+    quiet(false);
+    ui_exit();
+}
+
+// A page laid out on the worker is checked before it is drawn.
+static void test_link_check_load(void)
+{
+    ui_window *win;
+    ui_widget *m = loading_setup(&win);
+    int asked = 0;
+    assert(ui_view_set_link_check(m, not_x, &asked) == 0 && asked == 0);   // no page yet
+    const char *html = "<p><a href=\"ok\">aa</a> <a href=\"xno\">bb</a></p>";
+    assert(ui_view_load_html(m, html, strlen(html), NULL) == 0);
+    wait_loaded(1);
+    assert(loaded_err == 0 && asked == 2);
+    repaint(m);
+    assert(drawn_in("bb", ui_color(UI_COLOR_TEXT_DISABLED)) == 1);
+    assert(drawn_in("aa", ui_color(UI_COLOR_HIGHLIGHT)) == 1);
+    ui_exit();
+}
+
 // 17.15g1: the link's modifiers and button.
 static void test_link_modifiers(void)
 {
@@ -1928,6 +2009,8 @@ int main(void)
     test_scroll();
     test_anchor();
     test_mouse_links();
+    test_link_check();
+    test_link_check_load();
     test_link_modifiers();
     test_keyboard_links();
     test_wrapped_link_focus_boxes();

@@ -19,6 +19,7 @@ get the built-in one back. A key left out takes the value of `light`.
 bg = 0
 fg = 6
 link = 7
+link_off = 2
 heading = 6
 code_bg = 1
 dim = 2
@@ -35,6 +36,7 @@ spacing = 0
 |---|---|
 | `bg`, `fg` | background and text color |
 | `link`, `heading` | color of links and of headings |
+| `link_off` | color of the links a program does not follow (in Wikipedia: red links, Category:, Special:, ...); `5` when left out |
 | `code_bg`, `dim` | background of code, and the color of dim text |
 | `sel_bg`, `sel_fg` | selection background and text |
 | `bold`, `italic` | a color drawn instead of the style, or `none` for real bold or italic |

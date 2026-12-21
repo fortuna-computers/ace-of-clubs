@@ -10,7 +10,7 @@ system. The header is part of the widget library (`#include "ui_theme.h"`); the 
 #define UI_THEME_NAME_MAX 32
 typedef struct {
     char name[UI_THEME_NAME_MAX];
-    int bg, fg, link, heading, code_bg, dim, sel_bg, sel_fg;   // 0-15
+    int bg, fg, link, link_off, heading, code_bg, dim, sel_bg, sel_fg;   // 0-15
     int bold, italic;            // 0-15, or -1: the real style
     char font[UI_FONT_NAME_MAX]; // a font name (ui_font.h)
     int margin;                  // 0-32 px
@@ -83,7 +83,7 @@ library (`USES uiview`, `ui_view.h`) because its preview is a `ui_view`. It bloc
 `ui_dialog_run`.
 
 The dialog shows the themes (built-in ones marked "(built-in)", yours that replace one marked
-"(yours)") and a live preview: a heading, bold, italic, code, a link, a rule, a task list and a
+"(yours)") and a live preview: a heading, bold, italic, code, a link, an inactive link, a rule, a task list and a
 code block in the selected theme. It starts on the program's theme (`ui_theme_for(prog, dflt)`).
 
 | Button | What it does |

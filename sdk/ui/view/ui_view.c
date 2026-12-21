@@ -83,6 +83,9 @@ struct md {
     uint32_t gen;             // bumped by every new page; an answer for an older one is dropped
     uint32_t dgen;            // bumped when the document is replaced (install_laid): 18.16.5b
     uint32_t lver;            // bumped by every relayout request; only the last one's answer counts
+    ui_view_link_check check; // ui_view_set_link_check; NULL: every link is active
+    void *check_user;
+    bool *link_off;           // per doc link: the check said the program does not follow it; NULL: none
 };
 
 
@@ -95,6 +98,31 @@ static int register_view(ui_widget *w, md *m);
 static bool relayout_async(ui_widget *w, md *m, bool keep_offset);
 
 size_t ui__view_async_min = 32 * 1024;
+
+// ---- Inactive links (18.11.3a) -----------------------------------------------------
+
+// Asks the program's link check about every link of the shown page (18.11.3a). A failed
+// allocation leaves every link active (logged).
+static void mark_links(md *m)
+{
+    free(m->link_off);
+    m->link_off = NULL;
+    if (m->check == NULL || m->doc.nlinks == 0)
+        return;
+    m->link_off = calloc((size_t)m->doc.nlinks, sizeof *m->link_off);
+    if (m->link_off == NULL) {
+        ui__fail("ui_view_set_link_check", ENOMEM, "marking %d links: all drawn as active",
+                 m->doc.nlinks);
+        return;
+    }
+    for (int i = 0; i < m->doc.nlinks; i++)
+        m->link_off[i] = !m->check(m->doc.links[i], m->check_user);
+}
+
+static bool link_inactive(const md *m, int link)
+{
+    return m->link_off != NULL && link >= 0 && link < m->doc.nlinks && m->link_off[link];
+}
 
 // ---- Geometry ------------------------------------------------------------------------
 
@@ -489,6 +517,8 @@ static void paint_frag_at(pen *p, int idx)
         if (!(f->style & (UI_VIEW_LINK | UI_VIEW_DIM)) && (f->style & UI_VIEW_CODE))
             fg = CODE_COLOR;
     }
+    if ((f->style & UI_VIEW_LINK) && link_inactive(p->m, f->link))
+        fg = p->m->themed ? p->m->th.link_off : ui_color(UI_COLOR_TEXT_DISABLED);
     if (p->boxed && (x + tw <= p->box.x || x >= p->box.x + p->box.w))
         return;
     p->limited = false;
@@ -1182,6 +1212,7 @@ static int md_proc(ui_widget *w, int msg, void *arg)
         ui__forms_free(&m->forms);   // the widgets die with this one
         free_pics(m);
         free(m->hx);
+        free(m->link_off);
         ui__view_layout_free(&m->lay);
         ui__view_free(&m->doc);
         return 1;
@@ -1368,6 +1399,7 @@ static int install_laid(ui_widget *w, md *m, ui_view_model d, ui_view_layout l, 
     m->base = m->next_base;
     m->next_base += d.nimgs;
     m->doc = d;
+    mark_links(m);
     m->lay = l;
     m->has_text = true;
     m->bar_shown = bar;
@@ -1818,6 +1850,18 @@ int ui_view_set_scroll(ui_widget *w, int y)
     if (m == NULL)
         return -1;
     set_scroll(w, m, y);
+    return 0;
+}
+
+int ui_view_set_link_check(ui_widget *w, ui_view_link_check active, void *user)
+{
+    md *m = md_of(w, "ui_view_set_link_check");
+    if (m == NULL)
+        return -1;
+    m->check = active;
+    m->check_user = user;
+    mark_links(m);
+    ui_widget_invalidate(w);
     return 0;
 }
 

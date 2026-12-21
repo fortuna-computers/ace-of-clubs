@@ -75,11 +75,14 @@ static void test_parse(void)
     ui_text_theme t = { .bg = 9 };
     strcpy(t.name, "keep");
     const char *text =
-        "# comment\n; other\n[wm]\nbg = 3\n[text]\n bg = 1 \nfg=2\nlink = 3\nheading = 4\n"
+        "# comment\n; other\n[wm]\nbg = 3\n[text]\n bg = 1 \nfg=2\nlink = 3\nlink_off = 10\nheading = 4\n"
         "code_bg = 5\ndim = 6\nsel_bg = 7\nsel_fg = 8\nbold = 9\nitalic = none\n"
         "font = /sd/fonts/x-6x10.fvf\nmargin = 32\nspacing = 8\n[other]\nbg = 99\n";
     assert(ui_theme_parse(text, &t) == 0);
-    assert(t.bg == 1 && t.fg == 2 && t.link == 3 && t.heading == 4 && t.code_bg == 5);
+    assert(t.bg == 1 && t.fg == 2 && t.link == 3 && t.link_off == 10 && t.heading == 4 && t.code_bg == 5);
+    // A theme without link_off (older files) keeps what was there.
+    ui_text_theme old = { .link_off = 5 };
+    assert(ui_theme_parse("[text]\nlink = 2\n", &old) == 0 && old.link == 2 && old.link_off == 5);
     assert(t.dim == 6 && t.sel_bg == 7 && t.sel_fg == 8 && t.bold == 9 && t.italic == -1);
     assert(strcmp(t.font, "/sd/fonts/x-6x10.fvf") == 0 && t.margin == 32 && t.spacing == 8);
     assert(strcmp(t.name, "keep") == 0);
@@ -105,7 +108,7 @@ static void test_parse(void)
 
 static void test_format(void)
 {
-    ui_text_theme a = { .bg = 15, .fg = 0, .link = 1, .heading = 2, .code_bg = 3, .dim = 4,
+    ui_text_theme a = { .bg = 15, .fg = 0, .link = 1, .link_off = 11, .heading = 2, .code_bg = 3, .dim = 4,
                         .sel_bg = 5, .sel_fg = 6, .bold = 7, .italic = -1, .margin = 12, .spacing = 3 };
     strcpy(a.name, "mine");
     strcpy(a.font, "/sys/fonts/terminus-10x20.fvf");
@@ -114,7 +117,8 @@ static void test_format(void)
     assert(n > 0 && (size_t)n == strlen(out));
     ui_text_theme b = { 0 };
     assert(ui_theme_parse(out, &b) == 0);
-    assert(b.bg == 15 && b.fg == 0 && b.link == 1 && b.heading == 2 && b.code_bg == 3 && b.dim == 4);
+    assert(strstr(out, "\nlink_off = 11\n") != NULL);
+    assert(b.bg == 15 && b.fg == 0 && b.link == 1 && b.link_off == 11 && b.heading == 2 && b.code_bg == 3 && b.dim == 4);
     assert(b.sel_bg == 5 && b.sel_fg == 6 && b.bold == 7 && b.italic == -1 && b.margin == 12 && b.spacing == 3);
     assert(strcmp(b.font, a.font) == 0);
     quiet(true);

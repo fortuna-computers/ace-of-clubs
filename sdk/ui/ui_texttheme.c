@@ -30,8 +30,8 @@ void ui__theme_set_dirs(const char *sys, const char *sd)
 // The built-in "light", compiled in: the last fallback, and the base a parse starts from.
 static void defaults(ui_text_theme *t)
 {
-    *t = (ui_text_theme){ .bg = 15, .fg = 0, .link = 1, .heading = 0, .code_bg = 7, .dim = 5,
-                          .sel_bg = 3, .sel_fg = 15, .bold = -1, .italic = -1, .margin = 4 };
+    *t = (ui_text_theme){ .bg = 15, .fg = 0, .link = 1, .link_off = 5, .heading = 0, .code_bg = 7,
+                          .dim = 5, .sel_bg = 3, .sel_fg = 15, .bold = -1, .italic = -1, .margin = 4 };
     strcpy(t->name, "light");
     strcpy(t->font, "0");
 }
@@ -81,7 +81,8 @@ static bool set_key(ui_text_theme *t, const char *key, const char *val)
 {
     static const struct { const char *name; size_t off; } colors[] = {
         { "bg", offsetof(ui_text_theme, bg) },           { "fg", offsetof(ui_text_theme, fg) },
-        { "link", offsetof(ui_text_theme, link) },       { "heading", offsetof(ui_text_theme, heading) },
+        { "link", offsetof(ui_text_theme, link) },       { "link_off", offsetof(ui_text_theme, link_off) },
+        { "heading", offsetof(ui_text_theme, heading) },
         { "code_bg", offsetof(ui_text_theme, code_bg) }, { "dim", offsetof(ui_text_theme, dim) },
         { "sel_bg", offsetof(ui_text_theme, sel_bg) },   { "sel_fg", offsetof(ui_text_theme, sel_fg) },
     };
@@ -180,10 +181,10 @@ int ui_theme_format(const ui_text_theme *t, char *out, size_t n)
         snprintf(i, sizeof i, "%d", t->italic);
     int len = snprintf(out, n,
                        "# Text theme %s (View > Theme...). Colors are palette indices 0-15.\n"
-                       "[text]\nbg = %d\nfg = %d\nlink = %d\nheading = %d\ncode_bg = %d\ndim = %d\n"
+                       "[text]\nbg = %d\nfg = %d\nlink = %d\nlink_off = %d\nheading = %d\ncode_bg = %d\ndim = %d\n"
                        "sel_bg = %d\nsel_fg = %d\nbold = %s\nitalic = %s\nfont = %s\nmargin = %d\n"
                        "spacing = %d\n",
-                       t->name, t->bg, t->fg, t->link, t->heading, t->code_bg, t->dim, t->sel_bg,
+                       t->name, t->bg, t->fg, t->link, t->link_off, t->heading, t->code_bg, t->dim, t->sel_bg,
                        t->sel_fg, b, i, t->font, t->margin, t->spacing);
     if (len < 0 || (size_t)len >= n) {
         out[0] = '\0';

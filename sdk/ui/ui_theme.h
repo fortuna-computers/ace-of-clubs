@@ -15,7 +15,8 @@
 
 typedef struct {
     char name[UI_THEME_NAME_MAX];   // the file's name without ".conf"
-    int bg, fg, link, heading, code_bg, dim, sel_bg, sel_fg;   // palette indices 0-15
+    int bg, fg, link, link_off, heading, code_bg, dim, sel_bg, sel_fg;   // palette indices 0-15
+                                    // (link_off: links the program does not follow, ui_view.h)
     int bold, italic;               // 0-15: drawn plain in that color; -1 ("none"): the real style
     char font[UI_FONT_NAME_MAX];    // a font name (ui_font.h)
     int margin;                     // 0-32 px around the text

@@ -18,17 +18,25 @@
 
 static const char sample[] =
     "# A heading\n\n"
-    "A paragraph with **bold**, *italic*, `code` and a [link](#).\n\n"
+    "A paragraph with **bold**, *italic*, `code`, a [link](#) and an [inactive link](-).\n\n"
     "---\n\n"
     "- [x] Done\n- [ ] To do\n\n"
     "```\nint main(void) { return 0; }\n```\n";
+
+// The sample's "-" link shows the inactive link color.
+static bool sample_link_active(const char *target, void *user)
+{
+    (void)user;
+    return strcmp(target, "-") != 0;
+}
 
 ui_widget *ui__theme_preview_new(ui_widget *parent, int x, int y, int w, int h)
 {
     ui_widget *v = ui_view_new(parent, x, y, w, h, 0);
     if (v == NULL)
         return NULL;
-    if (ui_view_set_markdown(v, sample, sizeof sample - 1) < 0) {
+    if (ui_view_set_link_check(v, sample_link_active, NULL) < 0
+        || ui_view_set_markdown(v, sample, sizeof sample - 1) < 0) {
         int err = errno;
         ui_widget_destroy(v);
         errno = err;

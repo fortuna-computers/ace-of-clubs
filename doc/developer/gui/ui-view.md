@@ -140,6 +140,8 @@ page closes everything.
 ```c fragment
 ui_widget *ui_view_new(ui_widget *parent, int x, int y, int w, int h, unsigned flags);
 int ui_view_set_theme(ui_widget *w, const ui_text_theme *t);
+typedef bool (*ui_view_link_check)(const char *target, void *user);
+int ui_view_set_link_check(ui_widget *w, ui_view_link_check active, void *user);
 int ui_view_set_markdown(ui_widget *w, const char *md, size_t len);
 int ui_view_set_html(ui_widget *w, const char *html, size_t len, const char *charset);
 int ui_view_load_markdown(ui_widget *w, const char *md, size_t len);
@@ -185,6 +187,14 @@ typedef struct {
   the page out again and keeps the view at the same place. `NULL` goes back to the system
   colors and the default margin (the font stays). 0, or -1 with `EINVAL` (not a view). Form
   fields keep the system colors.
+- `ui_view_set_link_check` tells the view which links the program follows: the view calls
+  `active(target, user)` once for each link of every page it shows (the target as written, on
+  the UI thread, before the page is first drawn, for `ui_view_set_*` and `ui_view_load_*` pages
+  alike). The links it answers `false` for are drawn in the theme's `link_off` color (the system's
+  disabled-text color without a theme); only the color changes: they stay underlined, Tab stops,
+  and a click still sends `UI_LINK`. Setting it asks again about the shown page and redraws it;
+  `NULL` makes every link active (the default). 0, or -1 with `EINVAL` (not a view). Without
+  memory for the marks every link is drawn as active (logged).
 - `ui_view_set_markdown` copies `md` (`len` bytes; it need not end in NUL), parses and
   lays it out, and scrolls to the top. 0, or -1 with `errno` (`ENOMEM`); the
   old page stays when it fails.

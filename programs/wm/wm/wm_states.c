@@ -136,9 +136,9 @@ wm_rect wm_reframe(wm_rect outer, FcInsets old, FcInsets now, int bar_h)
                       (uint16_t)(ch + now.top + now.bottom) };
 }
 
-bool wm_on_title(int outer_w, int x, int y, int edge, int title_h, int shadow_w, int boxes)
+bool wm_on_title(int outer_w, int x, int y, int edge, int title_h, int shadow_w, int boxes_w)
 {
-    return x >= edge && x < outer_w - boxes * title_h - edge - shadow_w
+    return x >= edge && x < outer_w - boxes_w - edge - shadow_w
         && y >= edge && y < edge + title_h;
 }
 

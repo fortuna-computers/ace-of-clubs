@@ -12,7 +12,7 @@ wave3 wm 87 0 13 9
 muted wm 102 0 13 9
 headphones wm 117 0 13 9
 about_card wm 132 0 72 105
-close_box wm 206 0 10 10
+close_box wm 206 0 11 10
 minimize_box wm 218 0 11 10
 maximize_box wm 230 0 11 10
 restore_box wm 242 0 11 10

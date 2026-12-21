@@ -90,6 +90,23 @@ static int box_count(int kind)
     return n;
 }
 
+// The title bar's boxes sit 2 px closer than a bar height apart (Andre, 9.15): the close box
+// takes a bar height at the right, each box left of it BOX_PULL less.
+#define BOX_PULL 2
+
+// Distance from the frame's right inner edge to the left of box i (0: the close box).
+static int box_left(int i)
+{
+    int t = wm_bar_h();
+    return t + i * (t - BOX_PULL);
+}
+
+// The width of the first n boxes, from the right.
+static int boxes_w(int n)
+{
+    return n == 0 ? 0 : box_left(n - 1);
+}
+
 // The zone sets, one per frame kind, from the theme: first match wins, so
 // the boxes and the corners come before the title bar and the edges. The
 // shadow (s) is no zone.
@@ -102,8 +119,8 @@ static void define_zones(wm_cmd *c)
         FcZone z[FC_ZONE_MAX];
         int n = 0, boxes = box_count(kind);
         for (int i = 0; i < boxes; i++)
-            z[n++] = (FcZone){ (int16_t)(-(i + 1) * t - EDGE - s), EDGE,
-                               (int16_t)(-i * t - EDGE - s), (int16_t)(EDGE + t),
+            z[n++] = (FcZone){ (int16_t)(-box_left(i) - EDGE - s), EDGE,
+                               (int16_t)(-boxes_w(i) - EDGE - s), (int16_t)(EDGE + t),
                                FC_ZONE_BUTTON(kinds[kind].box[i]) };
         if (kinds[kind].resizes) {
             const FcZone resize[] = {
@@ -121,7 +138,7 @@ static void define_zones(wm_cmd *c)
             n += (int)(sizeof resize / sizeof resize[0]);
         }
         if (kinds[kind].moves)
-            z[n++] = (FcZone){ EDGE, EDGE, (int16_t)(-boxes * t - EDGE - s), (int16_t)(EDGE + t),
+            z[n++] = (FcZone){ EDGE, EDGE, (int16_t)(-boxes_w(boxes) - EDGE - s), (int16_t)(EDGE + t),
                                FC_ZONE_MOVE };
         WM_CMD(*c, fc_define_zone_set, (uint8_t)kind, z, (uint8_t)n);
     }
@@ -369,7 +386,7 @@ void wm_frame_draw(uint16_t id, wm_rect outer, const char *title, bool focused, 
     // The title, cut to the room left of the boxes (at a character's start).
     int boxes = box_count(kind);
     int font_w = wm_font_w(t->font);
-    int room = (fw - boxes * th - 2 * EDGE - 8) / font_w;
+    int room = (fw - boxes_w(boxes) - 2 * EDGE - 8) / font_w;
     size_t len = 0;
     for (int chars = 0; title[len] != '\0' && chars < room; chars++) {
         len++;
@@ -380,7 +397,7 @@ void wm_frame_draw(uint16_t id, wm_rect outer, const char *title, bool focused, 
         WM_CMD(c, fc_text, EDGE + 4, EDGE + 2, t->font, fg, FC_TRANSPARENT, title,
                (uint16_t)len);
     for (int i = 0; i < boxes; i++)
-        draw_box(&c, kinds[kind].box[i], fw - EDGE - (i + 1) * th, fg);
+        draw_box(&c, kinds[kind].box[i], fw - EDGE - box_left(i), fg);
     wm_cmd_flush(&c);
 }
 
@@ -930,7 +947,7 @@ bool win_title_double_click(uint16_t id, int x, int y)
     int kind = frame_kind(w);
     if (kind == WM_FRAME_MAXIMIZED)   // no title bar: the menu bar restores it
         return false;
-    if (!wm_on_title(w->outer.w, x, y, EDGE, wm_bar_h(), shadow_w(), box_count(kind)))
+    if (!wm_on_title(w->outer.w, x, y, EDGE, wm_bar_h(), shadow_w(), boxes_w(box_count(kind))))
         return false;
     if (win_blocked(w))   // its dialog comes first
         win_activate(w);

@@ -41,7 +41,7 @@ void mbuf_free(mbuf_t *b)
 
 bool mconn_implicit_tls(const mail_server_t *s)
 {
-    return s->port == 993 || s->port == 465;
+    return s->port == 993 || s->port == 465 || s->port == 563;
 }
 
 static void why_set(char *why, size_t len, const char *fmt, const char *a, const char *b)

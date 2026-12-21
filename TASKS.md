@@ -44,7 +44,6 @@ Tasks not yet implemented. Planned: ✅ when a plan file exists. When a task is 
 | Task | Planned | Effort | Model |
 |---|:-:|---|---|
 | 17.20 Usenet newsreader `usenet` (NNTP, text only, read and post), in the `[Internet]` menu (Andre, 2026-12-19). Plan `usenet.md`. | ✅ |  | — |
-| 17.20a NNTP client `sdk/mail/nntp.[ch]` with host tests; port 563 is TLS. Plan `usenet.md`. | ✅ | S | Opus |
 | 17.20b The program's pure parts: newsrc, threads, article text, follow-up headers. Plan `usenet.md`. | ✅ | S | Sonnet |
 | 17.20c The reading window: options, subscribe, groups, thread tree, article view. Plan `usenet.md`. | ✅ | M | Sonnet |
 | 17.20d Posting: `compose_t.newsgroups`, compose window, follow-up. Plan `usenet.md`. | ✅ | M | Sonnet |

@@ -135,7 +135,8 @@ set(ACE_HTTP ${ACE_HTTP_ONLY} ${ACE_ZLIB})
 file(GLOB ACE_FTP "${ACE_SDK}/ftp/ftp*.c")
 list(APPEND ACE_FTP ${ACE_UTIL_NET})
 # The mail library (<mime.h>, <imap_parse.h>, <imap.h>, 17.4a; 17.4b adds <smtp.h>, <compose.h>).
-set(ACE_MAIL "${ACE_SDK}/mail/mime.c" "${ACE_SDK}/mail/imap_parse.c" "${ACE_SDK}/mail/mail_conn.c" "${ACE_SDK}/mail/imap.c" "${ACE_SDK}/mail/smtp.c" "${ACE_SDK}/mail/compose.c" ${ACE_UTIL_B64} ${ACE_UTIL_NET})
+# 17.20a adds <nntp.h>.
+set(ACE_MAIL "${ACE_SDK}/mail/mime.c" "${ACE_SDK}/mail/imap_parse.c" "${ACE_SDK}/mail/mail_conn.c" "${ACE_SDK}/mail/imap.c" "${ACE_SDK}/mail/smtp.c" "${ACE_SDK}/mail/compose.c" "${ACE_SDK}/mail/nntp.c" ${ACE_UTIL_B64} ${ACE_UTIL_NET})
 # <path_util.h> and <file_util.h> (16.26b).
 set(ACE_UTIL_PATH "${ACE_SDK}/util/path_util.c")
 set(ACE_UTIL_FILE "${ACE_SDK}/util/file_util.c")

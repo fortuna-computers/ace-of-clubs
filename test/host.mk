@@ -538,6 +538,10 @@ TESTS += test_smtp
 test_smtp_SRC   = ../sdk/mail/test/test_smtp.c ../sdk/mail/smtp.c ../sdk/mail/mail_conn.c ../sdk/util/b64.c ../sdk/util/net_util.c
 test_smtp_FLAGS = -D_DEFAULT_SOURCE -I ../sdk/mail -I ../sdk/util -I ../sdk/http/test/include -pthread
 
+TESTS += test_nntp
+test_nntp_SRC   = ../sdk/mail/test/test_nntp.c ../sdk/mail/nntp.c ../sdk/mail/mail_conn.c ../sdk/util/net_util.c
+test_nntp_FLAGS = -D_DEFAULT_SOURCE -I ../sdk/mail -I ../sdk/util -I ../sdk/http/test/include -pthread
+
 TESTS += test_compose
 test_compose_SRC   = ../sdk/mail/test/test_compose.c ../sdk/mail/compose.c ../sdk/mail/mail_conn.c ../sdk/mail/mime.c \
                      ../sdk/util/b64.c ../sdk/util/net_util.c

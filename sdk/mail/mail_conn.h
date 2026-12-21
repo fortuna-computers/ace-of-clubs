@@ -1,4 +1,4 @@
-// Connection layer shared by the IMAP and SMTP clients (tasks 8.18c-d): a TCP
+// Connection layer shared by the IMAP, SMTP and NNTP clients (tasks 8.18c-d, 17.20a): a TCP
 // connection with optional TLS (implicit, or STARTTLS later), a buffered
 // reader with an inactivity timeout and a cancel descriptor, and a growing
 // buffer. Blocking; one connection per mconn_t, one thread at a time.
@@ -6,7 +6,7 @@
 #include <stdbool.h>
 #include <stddef.h>
 
-// Where and how to connect. Port 993 (IMAP) and 465 (SMTP) are implicit TLS;
+// Where and how to connect. Port 993 (IMAP), 465 (SMTP) and 563 (NNTP) are implicit TLS;
 // any other port starts in plain text and must upgrade with STARTTLS.
 typedef struct {
     const char *host;

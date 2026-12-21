@@ -2,7 +2,8 @@
 
 The pieces of an e-mail client as an SDK library, for the `mail`
 window app: MIME parsing and decoding (`mime.h`), the IMAP response parser
-(`imap_parse.h`), the IMAP client (`imap.h`), the SMTP client (`smtp.h`) and the message composer (`compose.h`). The parts
+(`imap_parse.h`), the IMAP client (`imap.h`), the SMTP client (`smtp.h`), the message composer (`compose.h`)
+and the NNTP (Usenet) client (`nntp.h`). The parts
 that do no I/O are pure C and host-tested. Its sources are compiled into each program
 that uses them (a static part of your program, not the kernel's ABI, no stability promise
 beyond the SDK's).
@@ -10,7 +11,7 @@ beyond the SDK's).
 ## Using it
 
 Add `ACE_MAIL` to the program's sources: `SOURCES ${ACE_MAIL}` in CMake, `$(ACE_MAIL)` as
-a prerequisite in make, as for [WAV](wav.md). It holds `mime.c`, `imap_parse.c`, the IMAP client with its connection layer, and the
+a prerequisite in make, as for [WAV](wav.md). It holds `mime.c`, `imap_parse.c`, the IMAP, SMTP and NNTP clients with their connection layer, the composer, and the
 [base64](util.md) and network helpers (`net_util.c`) they use. The header path (`-I sdk/mail`) is already in the SDK's flags.
 
 ```c
@@ -387,3 +388,85 @@ const char *compose_mime_type(const char *filename);
 `From`, `Date`, `Subject` and `To`, a blank line and the text. Both use LF line ends (they fill
 an editor; `compose_build` converts). `compose_mime_type` knows about two dozen extensions
 (text, images, `pdf`, `zip`, audio) and gives `application/octet-stream` for the rest.
+
+## `<nntp.h>`
+
+```c
+#include <nntp.h>
+```
+
+A blocking NNTP client (RFC 3977, with `AUTHINFO USER`/`PASS` of RFC 4643) for reading and
+posting Usenet articles, on the same connection layer as IMAP (`mail_server_t`, TLS through
+[`ace_tls_start`](ace/ace-tls.md)). One connection per `nntp_t`, used from one thread at a time.
+Port 563 starts with TLS; any other port (119) is plain text, with no `STARTTLS`: a password
+sent there goes in clear.
+
+```c
+typedef struct {
+    mconn_t c;
+    bool can_post;          // greeting (or MODE READER) said 200
+    mbuf_t line;            // last reply line, reused
+} nntp_t;
+
+typedef struct { long count, low, high; } nntp_group_t;
+
+typedef struct {            // fields point into the line: valid during the callback only
+    long num, bytes, lines;
+    const char *subject, *from, *date, *msgid, *refs;   // raw (RFC 2047 not decoded); "" if empty
+} nntp_over_t;
+
+typedef int (*nntp_over_cb)(const nntp_over_t *o, void *arg);
+typedef int (*nntp_list_cb)(const char *name, long low, long high, char status, void *arg);
+
+int  nntp_open(nntp_t *n, const mail_server_t *s, char *why, size_t whylen);
+int  nntp_group(nntp_t *n, const char *group, nntp_group_t *out, char *why, size_t whylen);
+int  nntp_over(nntp_t *n, long lo, long hi, nntp_over_cb cb, void *arg, char *why, size_t whylen);
+int  nntp_list_active(nntp_t *n, const char *wildmat, size_t max, nntp_list_cb cb, void *arg,
+                      char *why, size_t whylen);
+int  nntp_article(nntp_t *n, long num, mbuf_t *out, size_t max, char *why, size_t whylen);
+int  nntp_post(nntp_t *n, const char *article, size_t len, char *why, size_t whylen);
+void nntp_close(nntp_t *n);
+int  nntp_over_parse(char *line, nntp_over_t *out);
+```
+
+| Call | Sends | Does |
+|---|---|---|
+| `nntp_open` | `MODE READER`, then `AUTHINFO USER` and `PASS` when `s->user` is set | connects and reads the greeting: 200 sets `can_post`, 201 clears it; `MODE READER`'s 200/201 wins, any other answer (500) keeps the greeting's. On failure the connection is closed |
+| `nntp_group` | `GROUP name` | selects the group; `out` (may be NULL) gets the server's estimated count and the lowest and highest article numbers (`0 0 0` for an empty group) |
+| `nntp_over` | `OVER lo-hi`, or `XOVER lo-hi` when the server answers 500 | calls `cb` once per overview line, in the server's order; an empty range (423) is success with no calls |
+| `nntp_list_active` | `LIST ACTIVE wildmat` (`LIST ACTIVE` when NULL or `""`) | calls `cb` per group (`status`: `y` posting, `n` no posting, `m` moderated), at most `max` times (0: no limit) |
+| `nntp_article` | `ARTICLE num` | empties `out` and fills it with the article (header, blank line, body), dot-stuffing undone, CRLF line ends kept |
+| `nntp_post` | `POST`, the article, `.` | sends a whole RFC 5322 message (see `compose_build`) |
+| `nntp_close` | `QUIT` | closes and frees; safe twice and after a failed `nntp_open` |
+
+A callback that returns non-zero stops the delivery: the rest of the reply is read and dropped,
+and the call returns 0. An overview line that does not parse (fewer than 8 fields) is skipped,
+so one bad line does not lose the page. `nntp_over_parse` is the pure splitter behind it: it cuts
+the line at its tabs in place (a CRLF at the end is allowed) into the RFC 3977 fixed order
+`number, Subject, From, Date, Message-ID, References, bytes, lines`, ignores fields past the
+eighth, and returns -1 with `EINVAL` for fewer than 8 fields or a first field that is not a number.
+
+`nntp_post` changes the article on the wire as `smtp_send` does: bare LF becomes CRLF, a line
+starting with `.` is dot-stuffed, a final CRLF is added when missing. When `can_post` is false
+it fails with `EPERM` and sends nothing.
+
+### Errors
+
+Every call returns 0, or -1 with `errno` and a sentence in `why` naming the command and the
+server's text (`GROUP comp.lang.x: 411 No such group`).
+
+| `errno` | Meaning |
+|---|---|
+| `ECONNREFUSED`, `EHOSTUNREACH`, `ETIMEDOUT`, `ECANCELED` | as for IMAP |
+| `ENOENT` | 411 no such group, 423 / 430 no such article |
+| `EACCES` | 480 login needed, 481 / 482 login refused, 502 not allowed (also as the greeting) |
+| `EPERM` | 440 posting not allowed, or `POST` when `can_post` is false |
+| `EIO` | 441 posting failed (its text in `why`), any other unexpected code (a 400 greeting), a line that is not a reply, the server closed the connection |
+| `EMSGSIZE` | an article over `max` bytes, or an overview line over 8 KB (the other lines are delivered) |
+| `EPROTO` | TLS failure |
+| `EINVAL` | a group name or pattern with a space or control character, a user name or password with a line break (nothing is sent) |
+| `ENOMEM` | out of memory |
+
+After `ETIMEDOUT`, `ECANCELED`, `EIO` or `ENOMEM` the stream may be out of step: close the
+connection and open a new one. The other errors leave it usable (`EMSGSIZE` reads the whole
+reply first). A status line is limited to 2 KB.

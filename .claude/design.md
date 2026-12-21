@@ -63,6 +63,7 @@ Source layout: the kernel (an ESP-IDF project) is in `kernel/`, the programs bui
 | [E-mail](modules/apps/mail.md) | sdk/mail/ (MIME, IMAP, SMTP, compose) and the GUI client mail (17.4). |
 | [RSS reader](modules/apps/rss.md) | `sdk/rss/` (RSS, Atom, OPML on the vendored yxml) and the GUI reader rss (17.14). |
 | [Guardian news](modules/apps/news.md) | `programs/wm/news/`: Guardian headlines and articles through its JSON API (17.16). |
+| [Usenet](modules/apps/usenet.md) | `programs/wm/usenet/`: newsreader (read and post text articles) on `sdk/mail/nntp` (17.20). |
 | [Wikipedia](modules/apps/wiki.md) | `programs/wm/wiki/` on the MediaWiki API, the vendored JSON parser `sdk/cjson/` and the shared fetcher `sdk/http/http_fetch` (17.15). |
 | [Weather](modules/apps/weather.md) | `programs/wm/weather/`: Open-Meteo forecast for a list of places, with a chart and icons (17.17). |
 | [Web browser](modules/apps/web.md) | `programs/wm/web/`: the web browser `web` on `ui_view`'s HTML and `sdk/http` (17.5). |

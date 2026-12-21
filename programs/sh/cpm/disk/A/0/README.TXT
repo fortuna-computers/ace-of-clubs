@@ -1,10 +1,11 @@
 CP/M 2.2 on the Ace of Clubs, run by RunCPM 6.9.
 
 DRIVES
-A:  read-only: CP/M's tools, EXIT, Hi-Tech C
-B:  read-only: MBASIC, Turbo Pascal, M80, L80
+A:  read-only: CP/M's tools, EXIT, Hi-Tech C, NSWEEP
+B:  read-only: MBASIC, Turbo Pascal, M80, L80, F83 Forth
 C:  read-only: WordStar, dBase II, SuperCalc 2
-D:  read-only: Zork I-III, Hitchhiker, Adventure
+D:  read-only: Zork I-III, Hitchhiker, Adventure,
+    Ladder, Sargon chess, CatChum (start it on D:)
 E:  yours, writable: /sd/cpm/E on the SD card
 F: to P: only when their folder exists on the SD
 

@@ -2,11 +2,14 @@
 
 The files of the CP/M ROM drives (`A/0/` to `D/0/`, user 0), collected for 14.26a and
 split by kind in 18.8.1: A: CP/M's tools and Hi-Tech C (its driver looks for its stages
-on A:), B: MBASIC, Turbo Pascal, M80, L80, C: WordStar, dBase II, SuperCalc 2, D: the games.
+on A:) and NSWEEP, B: MBASIC, Turbo Pascal, M80, L80, F83 Forth, C: WordStar, dBase II,
+SuperCalc 2, D: the games.
 The sections below are by program. Each
 app was checked to reach its first screen (and the tools and compilers to build
 and run a small program) under upstream RunCPM 6.9 (commit 3c11bdb, `make posix
-build`) on Linux, in an 80x24 xterm-like terminal. Apps that need a terminal
+build`) on Linux, in an 80x24 xterm-like terminal; 18.8.2a's programs (NSWEEP, F83,
+Ladder, CatChum, Sargon) were checked under our own `cpm` on the board instead
+(`test/board/test_cpm.py`). Apps that need a terminal
 installed are set up for VT100/ANSI; their installers, samples and docs are not
 kept. Sizes: `git log` of 14.26a.
 
@@ -117,6 +120,51 @@ in this one folder makes removing an app easy.
 - License: none known; its doc says it "was received without any conditions
   regarding distribution and no copyright notice".
 - Setup: none. It starts with "Type 3 digits, please." (the random seed).
+
+## NSWEEP 2.07
+
+- Files: `NSWEEP.COM` (A:).
+- Source: `nswp207.arc`, https://mirrors.nic.funet.fi/pub/cpm/archivers/nswp207.arc
+  (crunched members, unpacked with `nomarch`, CRCs checked).
+- License: abandonware (Dave Rand, 1984).
+- Setup: none. Left out: `NSWEEP.HLP` (needs a `HELP.COM`) and `S.DOC`.
+
+## F83 Forth 2.1.0
+
+- Files: `F83.COM` and the source and example blocks `KERNEL80.BLK`, `META80.BLK`,
+  `CPU8080.BLK`, `EXTEND80.BLK`, `UTILITY.BLK`, `CLOCK.BLK`, `BASIC.BLK`,
+  `HUFFMAN.BLK` (B:).
+- Source: `f83v2-80.ark` of the Walnut Creek CP/M CD (`cpm/forth-83/`, via
+  https://discmaster.textfiles.com/browse/7022/CPM_CDROM.iso/cpm/forth-83/f83v2-80.ark),
+  MD5 8c5017e406add5aa0dcd9e99a2514bc2, unpacked with `nomarch`.
+- License: public domain (Henry Laxen and Michael Perry).
+- Setup: none. Left out: `EXPAND80.BLK` (it expands `.HUF` files the archive does not
+  have) and the docs (`README.80` is WordStar text).
+
+## Ladder
+
+- Files: `LADDER.COM`, `LADDER.DAT` (D:; version 1.33TP).
+- Source: `LadderTP/` of https://git.imzadi.de/acn/vt100-games (commit 12e2e2c), the
+  Turbo Pascal rewrite of https://github.com/mecparts/Ladder, compiled for VT100.
+- License: the rewrite is GPL-3.0; the game is Yahoo Software's (1982, abandonware),
+  and the `.COM` carries Turbo Pascal 3's runtime (abandonware, Borland).
+- Setup: none (keys 8/2/4/6, Space jumps; `E` on its menu leaves).
+
+## CatChum
+
+- Files: `CATCHUM.COM`, `CATCHUM.DAT` (D:).
+- Source: `CatChum/` of https://git.imzadi.de/acn/vt100-games (commit 12e2e2c),
+  `CATCHUM.DAT` already set for VT100.
+- License: abandonware (Yahoo Software).
+- Setup: none. Left out: `CATCONF.COM` (its VT100 setting is wrong, says the source).
+
+## Sargon Chess
+
+- Files: `SARGON.COM` (D:; the source's `sargon78.com`, renamed).
+- Source: https://github.com/z80playground/sargon-cpm (commit e1cd5be), John Squires's
+  2021 CP/M port of Sargon (1978) for VT100.
+- License: abandonware (Dan and Kathe Spracklen); the port states none.
+- Setup: none.
 
 ## A:README.TXT
 

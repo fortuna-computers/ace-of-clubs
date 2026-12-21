@@ -1,6 +1,7 @@
 """cpm (14.26b, 18.8.1): RunCPM in the terminal: CCP prompt, DIR, MBASIC, the drives (A:-D: the
 read-only ROM disk's /sys/cpm/A-D, E: and F: on the SD card), the command search over A:-D:,
-programs finding their files on their own drive, A:README.TXT, EXIT and the terminal afterwards."""
+programs finding their files on their own drive, the 18.8.2a programs (NSWEEP, F83, Ladder,
+Catchum, Sargon), A:README.TXT, EXIT and the terminal afterwards."""
 
 import re
 import time
@@ -193,6 +194,52 @@ def test_zork_starts_and_quits(b):
     cpm(b, "ZORK1\r", r"West of House", start, timeout=40)   # on D:, its .DAT too
     cpm(b, "QUIT\r", r"affirmative", start)
     cpm(b, "Y\r", r"E0>", start, timeout=20)
+    leave(b, start)
+
+
+@guarded
+def test_nsweep_lists_e_and_quits(b):
+    start = start_cpm(b, ["mkdir -p /sd/cpm/E/0", "echo hi > /sd/cpm/E/0/T.TXT"])
+    cpm(b, "NSWEEP\r", r"Version 2\.07(.|\n)*T\s+\.TXT", start, timeout=20)   # on A:
+    cpm(b, "X", r"E0>", start)
+    leave(b, start)
+
+
+@guarded
+def test_f83_adds_and_byes(b):
+    start = start_cpm(b)
+    cpm(b, "F83\r", r"Version 2\.1\.0", start, timeout=20)   # on B:
+    cpm(b, "2 3 + .\r", r"5\s+ok", start)
+    cpm(b, "BYE\r", r"E0>", start)
+    leave(b, start)
+
+
+@guarded
+def test_ladder_shows_its_menu_and_exits(b):
+    start = start_cpm(b)
+    cpm(b, "LADDER\r", r"E = Exit Ladder", start, timeout=20)   # on D:, LADDER.DAT too
+    cpm(b, "E", r"E0>", start)
+    leave(b, start)
+
+
+@guarded
+def test_catchum_runs_from_d(b):
+    # Started from E: it does not find CATCHUM.DAT (it is not opened with a plain BDOS
+    # open), so it runs from D:. It has no quit key: Ctrl-] leaves.
+    start = start_cpm(b)
+    cpm(b, "D:\r", r"D0>", start)
+    cpm(b, "CATCHUM\r", r"GET SET!", start, timeout=20)
+    b.send("\x1d")
+    b.wait_for(PROMPT, 10, start=start + 20)
+    b.quiet(0.3)
+
+
+@guarded
+def test_sargon_greets_and_declines(b):
+    start = start_cpm(b)
+    cpm(b, "SARGON\r", r"CARE FOR A GAME\?", start, timeout=20)   # on D:
+    cpm(b, "N", r"ANALYZE A POSITION\?", start)                    # keys, no Enter
+    cpm(b, "N", r"E0>", start)
     leave(b, start)
 
 

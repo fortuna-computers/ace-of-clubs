@@ -57,14 +57,19 @@ on the current drive gets them from the drive it was loaded from.
 |---|---|---|
 | `PIP`, `STAT`, `ED`, `ASM`, `LOAD`, `DDT`, `DUMP`, `SUBMIT`, `XSUB` | A: | CP/M 2.2's own tools |
 | `C` | A: | Hi-Tech C 3.09 (compiler; `CPP`, `P1`, `ZAS`, `LINQ` are its stages, which it looks for on A:, with its headers and libraries) |
+| `NSWEEP` | A: | NSWEEP 2.07, a file manager (copy, rename, erase, view; `X` leaves) |
 | `MBASIC` | B: | Microsoft BASIC-80 5.21 (`SYSTEM` leaves it) |
 | `TURBO` | B: | Turbo Pascal 3.01A |
 | `M80`, `L80` | B: | Microsoft macro assembler and linker |
+| `F83` | B: | F83 Forth 2.1.0, Laxen and Perry's Forth-83, with its source blocks (`BYE` leaves) |
 | `WS` | C: | WordStar 4 (word processor) |
 | `DBASE` | C: | dBase II 2.41 |
 | `SC2` | C: | SuperCalc 2 (spreadsheet) |
 | `ZORK1`, `ZORK2`, `ZORK3`, `HITCH` | D: | Infocom's Zork I-III and The Hitchhiker's Guide to the Galaxy |
 | `ADVENTUR` | D: | Colossal Cave Adventure |
+| `LADDER` | D: | Ladder, the 1982 platform game (keys 8, 2, 4, 6 move, Space jumps; `E` on its menu leaves) |
+| `CATCHUM` | D: | CatChum, a Pac-Man-like game (keys 8, 2, 4, 6); start it on D: (`D:`, then `CATCHUM`): from E: it does not find its `CATCHUM.DAT`. It has no quit key: Ctrl-] leaves |
+| `SARGON` | D: | Sargon Chess (1978); `N` to both its questions leaves |
 
 `DIR A:` to `DIR D:` show the rest. `TYPE A:README.TXT` shows a short guide to the
 drives and leaving. From the shell, `ls /sys/cpm/B/0` lists the same
@@ -97,3 +102,5 @@ added to it (see Drives).
 ## License
 
 RunCPM is MIT-licensed, copyright Marcelo Dantas (`programs/sh/cpm/runcpm/LICENSE`).
+Where each program on A: to D: comes from, and its license, is in
+`programs/sh/cpm/disk/SOURCES.md` in the repository.

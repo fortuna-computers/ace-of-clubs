@@ -65,7 +65,7 @@ Bugs Andre reports one by one, grouped by application: an application is a row `
 | &nbsp;&nbsp;&nbsp;18.4.1 XM files take a long time to load and play choppily: measure, cheap fixes, keep or (follow-up task) remove XM. Needs an 8-channel XM file from Andre. | plan: xm-speed | M | |
 | 18.5 Window manager (WM) | | | — |
 | 18.6 Shell | | | — |
-| &nbsp;&nbsp;&nbsp;18.6.2 `sh` has no `2> file`, `2>> file` or `2>&1`: `weather 2>/sd/w.log` passes `2>/sd/w.log` as an argument. Add them, so a GUI program's stderr can be kept in a file (found on 18.14.1, 2026-12-20). | | S | |
+| &nbsp;&nbsp;&nbsp;18.6.2 `sh` fd redirections: `2> f`, `2>> f`, `N>&M` for fds 0-2 (today `weather 2>/sd/w.log` passes `2>/sd/w.log` as an argument; found on 18.14.1). | plan: sh-fd-redirect | S | Sonnet |
 | 18.8 CP/M emulator | | | — |
 | &nbsp;&nbsp;&nbsp;18.8.2 Add Ladder, Catchum, Sargon Chess, VDE/ZDE, NSWEEP, F83 Forth, ZCPR3: 18.8.2a add the programs (sources in the plan), b ZCPR3 smoke (stop and report). | plan: cpm-drives-software | S+S | |
 | 18.11 Wikipedia | | | — |

@@ -88,7 +88,7 @@ The pictures of the item shown load one at a time on a thread of their own, afte
 - Converted pictures are kept in memory (512 KB in all, the least recently used dropped first), so going back to an item shows them at once.
 - Selecting another item drops the pictures still waiting.
 
-The library behind the window is described in [Feed library](../../../developer/rss.md).
+The library behind the window is described in [Feed library](../../../developer/lib-rss.md).
 
 ## Keys
 

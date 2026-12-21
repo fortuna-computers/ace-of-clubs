@@ -1,4 +1,4 @@
-// rss: OPML (feed lists) reading and writing. See rss.h and doc/developer/rss.md.
+// rss: OPML (feed lists) reading and writing. See rss.h and doc/developer/lib-rss.md.
 // Shares nothing with rss.c but the way yxml is set up.
 #include <errno.h>
 #include <stdio.h>

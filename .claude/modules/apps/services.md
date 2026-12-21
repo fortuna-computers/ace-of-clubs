@@ -1,6 +1,6 @@
 # Service manager (task 3.14; Settings page 9.13)
 
-init starts and supervises **services**: long-running programs such as `telnetd`, defined in `system.conf`. A client library (`sdk/service/`) talks to init over a message queue; the `service` command and the Settings app's Services page use it. Behavior (definitions, states, the command, the log files) is in `doc/` once built: `doc/user/apps/shell/service.md`, `doc/user/apps/shell/init.md`, `doc/user/configuration.md`, `doc/developer/service.md`, `doc/internals/services.md`.
+init starts and supervises **services**: long-running programs such as `telnetd`, defined in `system.conf`. A client library (`sdk/service/`) talks to init over a message queue; the `service` command and the Settings app's Services page use it. Behavior (definitions, states, the command, the log files) is in `doc/` once built: `doc/user/apps/shell/service.md`, `doc/user/apps/shell/init.md`, `doc/user/configuration.md`, `doc/developer/service-h.md`, `doc/internals/services.md`.
 
 ## Code map
 

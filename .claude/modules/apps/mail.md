@@ -3,7 +3,7 @@
 A GUI e-mail client `mail` (`programs/wm/mail/`, `/sys/wm/mail`, Start menu `[Internet]` "Mail") on
 the SDK mail library `sdk/mail/` (MIME, IMAP, SMTP, the message composer). The library is brought back
 from 8.18 (removed in 48b938a; read the old files with `git show 48b938a^:<path>`); the program
-is written fresh. Behavior: `doc/developer/mail.md` (the library), `doc/user/apps/gui/mail.md` (the
+is written fresh. Behavior: `doc/developer/lib-mail.md` (the library), `doc/user/apps/gui/mail.md` (the
 program). Plans: `mail-lib.md` (17.4a-b), `mail-app.md` (17.4c1-c3), `mail-compose.md` (17.4c4-c5).
 
 ## Code map

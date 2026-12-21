@@ -1,4 +1,4 @@
-// rss: feed parser on yxml. See rss.h and doc/developer/rss.md.
+// rss: feed parser on yxml. See rss.h and doc/developer/lib-rss.md.
 //
 // yxml gives one token at a time and resolves no namespaces, so the parser keeps a stack of
 // levels (what each open element means: item, channel, a text field, ...) and maps by that

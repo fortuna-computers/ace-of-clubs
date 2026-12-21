@@ -1,7 +1,7 @@
 # Mail library (`sdk/mail/`)
 
 The pieces of an e-mail client as an SDK library, for the `mail`
-window app (task 17.4): MIME parsing and decoding (`mime.h`), the IMAP response parser
+window app: MIME parsing and decoding (`mime.h`), the IMAP response parser
 (`imap_parse.h`), the IMAP client (`imap.h`), the SMTP client (`smtp.h`) and the message composer (`compose.h`). The parts
 that do no I/O are pure C and host-tested. Its sources are compiled into each program
 that uses them (a static part of your program, not the kernel's ABI, no stability promise

@@ -146,8 +146,9 @@ not see the change.
 ### `posix.access(path [, mode])` → true
 Whether `path` exists (no `mode`) or can be read, written or executed: `mode`
 is any of the letters `"r"`, `"w"`, `"x"`. Fails (`nil, msg, errno`) if not.
-There are no permissions yet, so any existing file passes every mode, even
-`"w"` on `/sys` (the write itself then fails with `EROFS`).
+It is C's `access` ([unistd.h](../posix/unistd.md)): `"r"` passes for whatever
+exists, `"w"` fails on `/`, `/sys` and read-only files, `"x"` fails on a file
+without the execute bit.
 
 ### `posix.utime(path [, mtime])`
 Sets the modification time to `mtime` (seconds since 1970), or to now.

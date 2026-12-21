@@ -1,6 +1,6 @@
 // FTP client session, SDK FTP library (17.2a2): connect, log in, list, get, put and the small
 // commands, over passive-mode FTP. Every call blocks, with a timeout and a cancel fd.
-// Behavior and errors: doc/developer/ftp.md.
+// Behavior and errors: doc/developer/lib-ftp.md.
 #pragma once
 #include <stdint.h>
 #include <stdio.h>

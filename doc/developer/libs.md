@@ -1,7 +1,7 @@
 # Other libraries in the SDK
 
 Besides the [zlib](zlib.md), [libgit2](libgit2.md) and audio readers
-([WAV](wav.md), [MP3](mp3.md), [MOD](mod.md), [XM](xm.md)), the [image library](image.md), the [util library](util.md), the [HTTP library](http.md), the [FTP library](ftp.md), the [Gopher library](gopher.md), the [feed library](rss.md) and the [Gemini library](gemini.md), the SDK carries four third-party
+([WAV](wav.md), [MP3](mp3.md), [MOD](mod.md), [XM](xm.md)), the [image library](image.md), the [util library](util.md), the [HTTP library](http.md), the [FTP library](lib-ftp.md), the [Gopher library](lib-gopher.md), the [feed library](lib-rss.md) and the [Gemini library](lib-gemini.md), the SDK carries four third-party
 libraries. Each is upstream's code, unchanged, and a static part of your program
 (libvterm, md4c and the regex also come inside the [shared libraries](shared-libraries.md)
 `uiterm`, `uiview` and `uicode`, which `/sys`'s programs use):

@@ -2,7 +2,7 @@
 
 How `init` supervises services and answers the service manager's requests. What a
 user sees is in [init](../user/apps/shell/init.md#services); the client library is
-[service.h](../developer/service.md).
+[service.h](../developer/service-h.md).
 
 ## The parts
 

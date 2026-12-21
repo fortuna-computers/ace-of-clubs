@@ -54,7 +54,7 @@ Name only what the program calls: `USES uiview` brings `ui`, `wm`, `image` and
 what a used library already has: `ACE_UI_BM_ONLY`,
 `ACE_HTTP_ONLY`, `ACE_LIBGIT2_ONLY`).
 
-**Static instead:** a program can still link its own copy, as before, by
+**Static instead:** a program can link its own copy by
 adding the library's sources (`SOURCES ${ACE_UI}`, or `$(ACE_UI)` in the
 prerequisites). It then does not depend on `/sys/lib`.
 
@@ -85,8 +85,8 @@ $(ACE_BUILD)/hellouse: hellouse.c $(ACE_BUILD)/libhello.so.1 $(ACE_DEPS)
 `sdk/example/` builds this pair both ways.
 
 The board looks up a library named without a path in `/sys/lib`, which is
-the ROM: a library of your own is for now built and checked, but not yet
-installable on the SD card.
+the ROM: a library of your own can be built and checked, but not installed
+on the SD card.
 
 ## Versions
 

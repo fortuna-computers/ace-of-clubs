@@ -1,6 +1,6 @@
 // rss: feed parser (RSS 0.9x/2.0, RSS 1.0 / RDF and Atom 1.0) on the yxml XML parser.
 // Parsing only: the caller fetches the bytes (sdk/http) and gives them in chunks.
-// Behavior and the field mapping: doc/developer/rss.md.
+// Behavior and the field mapping: doc/developer/lib-rss.md.
 #pragma once
 #include <stdbool.h>
 #include <stddef.h>

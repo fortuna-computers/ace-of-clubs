@@ -54,7 +54,7 @@ A command that needs a session says `ftp: not connected`. If the connection dies
 
 ## Limits
 
-No `mget`/`mput`, wildcards, active mode, ASCII mode, resume or FTPS. Connecting and each reply give up after 15 seconds, a transfer that moves no byte for 30. See [the FTP library](../../../developer/ftp.md).
+No `mget`/`mput`, wildcards, active mode, ASCII mode, resume or FTPS. Connecting and each reply give up after 15 seconds, a transfer that moves no byte for 30. See [the FTP library](../../../developer/lib-ftp.md).
 
 ## Examples
 

@@ -27,7 +27,7 @@ For `/sys` programs it is inside `libaudio.so.1` (`USES audio`, see
   so a file larger than `MOD_MAX_BYTES` (4 MB) is refused. `mod_open_mem` does
   not copy: the buffer must stay valid until `mod_close`.
 - **Speed**: integer mixing, a few times faster than real time on a 4-channel
-  song (no measurement yet on the board).
+  song (not measured on the board).
 
 ```c
 #define MOD_RATE      44100
@@ -56,6 +56,9 @@ typedef struct {
   (clamped to `info.frames`), rounded down to a tick. Returns 0.
 - `uint32_t mod_tell(const mod_t *m)`: the frame the next read gives.
 - `void mod_close(mod_t *m)`: frees the reader; NULL is fine.
+- `int mod_sniff(const void *header, size_t len)`: true if the first `len` bytes
+  of a file (`MOD_HEADER_BYTES`, 1084, are enough) start a module the reader
+  accepts: a known signature at offset 1080. Touches no state.
 
 ## What it reads
 

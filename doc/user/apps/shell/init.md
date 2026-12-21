@@ -47,7 +47,7 @@ config set init.services telnetd
 ```
 
 Others are started by hand with the [service](service.md) command, or by programs that use the service library
-([service.h](../../../developer/service.md)). `init` reads `[services]` again on
+([service.h](../../../developer/service-h.md)). `init` reads `[services]` again on
 each request, so a service added with `config set` can be started without a reboot.
 
 A service that ends by itself is handled by its exit code:

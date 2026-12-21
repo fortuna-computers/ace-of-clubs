@@ -1,12 +1,12 @@
 # Gemini (`sdk/gemini/`, `/sys/wm/gemini`, task 17.19)
 
-The Gemini library `sdk/gemini/` and the GUI browser `gemini` (`programs/wm/gemini/`). Behavior: `doc/developer/gemini.md` (the library) and `doc/user/apps/gui/gemini.md` (the program), written by 17.19b and 17.19c1. The certificate fingerprint it relies on is in `<ace/tls.h>` (networking.md "TLS certificate fingerprint (17.19a)").
+The Gemini library `sdk/gemini/` and the GUI browser `gemini` (`programs/wm/gemini/`). Behavior: `doc/developer/lib-gemini.md` (the library) and `doc/user/apps/gui/gemini.md` (the program), written by 17.19b and 17.19c1. The certificate fingerprint it relies on is in `<ace/tls.h>` (networking.md "TLS certificate fingerprint (17.19a)").
 
 ## Code map
 
 (Extended by each 17.19 subtask.)
 
-- `sdk/gemini/` (recipe `ACE_GEMINI`; page `doc/developer/gemini.md`), 17.19b:
+- `sdk/gemini/` (recipe `ACE_GEMINI`; page `doc/developer/lib-gemini.md`), 17.19b:
   - `gemini_url.[ch]`: parse, format, RFC 3986 resolve, scheme, query encode.
   - `gemini_resp.[ch]`: header parse, status text, MIME and charset of the meta.
   - `gemini_text.[ch]`: the gemtext line classifier (`gemini_text_next`).

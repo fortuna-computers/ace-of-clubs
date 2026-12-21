@@ -70,7 +70,7 @@ once, right after `git_libgit2_init()`: it registers the TLS stream (below).
   repository, and about 1.4 MB while cloning one over HTTPS. Stack: about
   10 KB offline, 26 KB for a clone over HTTPS (`git` has 32 KB). Don't
   give it more: with a 48 KB stack, `git add` wrote objects under broken
-  names (the hex id of a new object came out garbled), cause not yet known.
+  names (the hex id of a new object came out garbled), cause unknown.
 - **Times on the board**, for a repository of one file: starting `git` takes
   0.6 s (loading the program); then `init` 1.6 s, `add` 0.7 s, `commit` 1.1 to
   1.6 s, `status`, `log` and `diff` 0.2 to 0.5 s. Over Wi-Fi from GitHub:

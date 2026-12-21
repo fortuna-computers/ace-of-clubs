@@ -18,6 +18,7 @@ path (`-I sdk/util`) is already in the SDK's flags.
 | `<file_util.h>` | `ACE_UTIL_FILE` | read a whole file |
 | `<b64.h>` | `ACE_UTIL_B64` | base64 encode and decode |
 | `<fmt_util.h>` | `ACE_UTIL_FMT` | text for a file's size and date |
+| `<size_util.h>` | `ACE_UTIL_SIZE` | read a size such as `64K` or `1M` |
 | `<open_util.h>` | `ACE_UTIL_OPEN` | which program opens a file, and start it |
 | `<bookmarks.h>` | `ACE_UTIL_BM` | a list of bookmarks (URL, title, description) and its file |
 | `<art.h>` | `ACE_UTIL_ART` | the images of the [UI art sheet](formats.md#ui-art-sheet) as FVB files and runs of pixels |
@@ -84,6 +85,17 @@ void fmt_date(time_t t, char *out, size_t n);
 `fmt_size` writes `12 B`, `1.5 KB`, `3.0 MB` (units of 1024; one decimal from KB up).
 `fmt_date` writes local time as `2026-12-15 10:04`, and an empty string when `t` is 0 (a
 ROM file has no date). Both truncate to `n` bytes with a `'\0'`.
+
+## `<size_util.h>`
+
+```c
+int size_parse(const char *s, uint32_t *out);
+```
+
+Parses a size: decimal digits with an optional `K` or `M` suffix (either case,
+1024-based), no spaces and no other suffix (`"64K"`, `"1M"`, `"65536"`). Returns 0
+and sets `*out`, or -1 with `errno` `EINVAL` for a bad syntax or a value that does
+not fit 32 bits. `ramdisk`, `init` and Settings read `fs.tmp_size` with it.
 
 ## `<open_util.h>`
 
@@ -188,7 +200,7 @@ the good lines.
 ## `<b64.h>`
 
 Base64 (RFC 4648, standard alphabet, with padding). Used by `ssh` (known hosts, key
-fingerprints) and the [mail library](mail.md).
+fingerprints) and the [mail library](lib-mail.md).
 
 ```c
 #define B64_LEN(n)  (((n) + 2) / 3 * 4)

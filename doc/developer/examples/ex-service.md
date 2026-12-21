@@ -5,7 +5,7 @@ special, only to run until it is stopped. `init` runs it in `/`, with standard
 input at end-of-file, and appends its standard output and error to
 `/sd/var/log/NAME.log`; stopping it (`service stop`) ends it like `kill`, and
 a program that dies with a non-zero code is started again (see
-[init](../../user/apps/shell/init.md#services)). See [service.h](../service.md)
+[init](../../user/apps/shell/init.md#services)). See [service.h](../service-h.md)
 to control services from a program.
 
 This one writes a line every 10 seconds with the free memory, which is a

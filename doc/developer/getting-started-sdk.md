@@ -84,7 +84,7 @@ Copy the file to the SD card and run it by path from `sh`:
 ```
 
 To run it from the ROM disk it has to be part of the firmware: a folder in
-`programs/` (see [Build system](../internals/README.md)).
+`programs/` (see [Build system](../internals/build.md#the-rom-disk-and-sys)).
 
 ## The stack
 
@@ -128,7 +128,9 @@ when the system's reserve would be touched. Release both with `free()`.
 
 ## Time
 
-Time is local time (no time zones). See [the time example](examples/ex-time.md).
+The clock holds UTC; the time zone is the fixed offset `clock.utc_offset`, so
+`localtime()` gives local time and `gmtime()` UTC ([time.h](posix/time.md)). See
+[the time example](examples/ex-time.md).
 
 ## Lua C modules
 

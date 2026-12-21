@@ -5,7 +5,7 @@
 A browser for [Gemini](https://geminiprotocol.net/), the small text protocol: pages in
 `text/gemini` ("gemtext"), links you click or reach with Tab, Back and Forward. The Start menu
 has it under Internet > Gemini. The library behind it is described in
-[Gemini library](../../../developer/gemini.md).
+[Gemini library](../../../developer/lib-gemini.md).
 
 ```
 gemini [URL]

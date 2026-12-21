@@ -49,5 +49,6 @@ Plans: `web-browser.md` (17.5c1-e2).
   - **Later, own tasks:** tabs, history kept across sessions, a cookie manager.
   - **Name** `web` (`programs/wm/web/`, `/sys/wm/web`), Start menu `[Internet]` > Web.
 - **2026-12-19, Default bookmarks (17.5f).** (Andre.) A ROM data file `/sys/etc/web/bookmarks` (`bookmarks.h` format) is loaded when `$HOME/.web-bookmarks` does not exist; the first change saves to `$HOME`, so deleted defaults stay deleted. Why: the list is data, not code, and changes without rebuilding `web` (rejected: compiled into `web.c`; a fixed "Suggested" submenu). The list: simple-HTML sites that look good without CSS or JavaScript, English news, one Brazilian news site in Portuguese and one Linux news site (plan `web-bookmarks.md`).
+- **2026-12-21, Pictures convert on the view's worker (18.16.7b).** (Andre.) `web_img` `show` hands the bytes to `ui_view_set_image_data`; `web_img_done` (from `UI_IMAGE_DONE`) fills the cache and the counts, and the `images` summary waits for the last conversion. The conversion list is capped at `WEB_IMG_MAX`; past it a picture is shown but not cached. Why: as for wiki (18.16.6, entry in `document.md`).
 
 ## Open questions

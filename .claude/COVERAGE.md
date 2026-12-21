@@ -12,6 +12,8 @@ entry here.
 
 By hand: `test/board/README.md` "Running it by hand".
 
+Not part of the battery: `test/board/soak.py` (16.52) loops scenarios (spawn, files, fetch, sockets, net, threads, images) and checks the internal heap for drift; run it by hand (`test/board/README.md`). The runner also times every command (`out/timing.tsv`, a `time:` summary; `--probe` measures program starts, 16.66a); that is a measurement, not a check.
+
 ## What is covered
 
 The numbers are the checks in each file (a `$` line or a Python test

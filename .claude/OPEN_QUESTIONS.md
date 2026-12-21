@@ -232,7 +232,11 @@ Provisional choices made in code or tests, waiting for a decision.
 - **Scaled decode (16.50):** CMYK and 16-bit variants are whatever the decoders do (not tried); a progressive JPEG between 0.4 and about 1.5 MP shows as a thumbnail-sized 1/8 preview (Andre chose preview over refusal; `sdk/image/image.c`). The old 1 MP limit above is replaced by `IMG_MAX_SOURCE_PIXELS` (50 MP) for JPEG and PNG; GIF, BMP and interlaced PNG keep 1 MP.
 
 ## Memory watch (16.52)
-- **`memwatch` CSV** header starts with `#`, one-line form is `key=value` (provisional; `programs/sh/memwatch/memwatch.c`). `soak.py`, the sh text for ENOMEM (an ABI interface: Andre's call) and the hunt itself are open (plan `ram-hunt`).
+- **`memwatch` CSV** header starts with `#`, one-line form is `key=value` (provisional; `programs/sh/memwatch/memwatch.c`). The sh text for ENOMEM (an ABI interface: Andre's call) and the hunt itself are open (plan `ram-hunt`).
+- **`soak.py` (`test/board/soak.py`, 16.52):** seven scenarios (spawn, files, fetch, sockets, net, threads, images), loopback only; default drift tolerance 2048 bytes (the idle noise is ~50; provisional). A full run found 0-20 bytes of drift, so the leak is not in these scenarios. Open: the `gui` scenario (needs a wm helper to open and close windows: Andre's approval) and the `idle` scenario; the leftovers are in the stash "queue: leftover of 16.52".
+
+## Battery timing (16.66a)
+- **The probe's `cat /sd/tests/bt.lua > /dev/null`** returned exit 1 in 5 of 20 runs but exit 0 by hand (intermittent, unexplained; `test/board/run.py --probe`).
 
 ## sbase crash (seen once)
 - Exit 139 in one board run of `sbase fs boot` (2026-12-18), passed twice on rerun, not reproduced.
@@ -315,4 +319,4 @@ Provisional choices made in code or tests, waiting for a decision.
 - **Open sockets are not counted.** The 24 sockets / 40 files split cannot be sized from a measurement until `net_sock_open`/`net_sock_close` count them (`kernel/net.h`).
 - **`ui_view_load_html` memory (18.16.5a).** The load copies the text, so old page + copy + new page are in memory at once (a 1 MB page failed with ENOMEM once in `uitest`); `ui_exit` with a job pending leaves the pending count stale (`sdk/ui/view/view_worker.c`; no program does that). Install and destroy block for up to one relayout (18.16.5b).
 - **wiki's JSON parse and clean stay on the main thread** (0.8 s on Brazil): the next suspect if the 18.11.1 hang returns.
-- **The view worker's 32 KB stack with pictures (18.16.6).** `img_convert` runs there; JPEGDEC and spng allocate on the heap and the board tests passed, but huge images were not tried. Provisional: keep 32 KB (`STACK_BYTES` in `view_worker.c`); raise it if a decode faults.
+- **The view worker's 32 KB stack with pictures (18.16.6, 18.16.7).** `img_convert` runs there for mail, mdview, Help, wiki, web, rss, news, gopherwin and gemini; JPEGDEC and spng allocate on the heap and the board tests passed, but huge images were not tried (`wiki.t` and `web.t` do not load big pictures). Provisional: keep 32 KB (`STACK_BYTES` in `view_worker.c`); raise it if a decode faults.

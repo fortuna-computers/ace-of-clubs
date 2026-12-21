@@ -75,5 +75,6 @@ as cleaned HTML in `ui_view`. Also two SDK pieces it brings in: the vendored JSO
     is its own stderr line, written when the last picture is in, because pictures arrive after
     the page's timing line. A cached picture is the conversion for the first box it was asked for.
 - **2026-12-21, Articles too big to open whole (18.11.2).** (Andre.) Errors say what failed: a body cut at 4 MB is "over 4 MB", a cJSON allocation failure is "out of memory", only real bad JSON is "not JSON" (with the byte offset). An article that is too big or out of memory in whole mode reloads once by sections (as `load = sections`, for that load only; the option is unchanged) with a status line saying so. Why: section mode already fetches a page in small parts; the user gets the article instead of an error. Plan: `wiki-big-article.md`.
+- **2026-12-21, Pictures convert on the view's worker (18.16.7b).** (Andre.) `got_image` hands each box's bytes to `ui_view_set_image_data`; `on_image_done` (from `UI_IMAGE_DONE`) copies the first shown FVB per URL into `wiki_imgcache`. The `images N in ms` line counts downloads only, not conversions, so it does not wait for the worker. The conversion lists are capped at `IMG_PER_PAGE`; past it a picture is shown but not cached. Why: the UI thread no longer stalls while a picture decodes (18.16.6, entry in `document.md`).
 
 ## Open questions

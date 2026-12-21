@@ -153,6 +153,7 @@ int ui_view_scroll(ui_widget *w);
 int ui_view_set_scroll(ui_widget *w, int y);
 int ui_view_find(ui_widget *w, const char *what, unsigned flags);
 int ui_view_set_image(ui_widget *w, int index, const void *fvb, size_t n);
+int ui_view_set_image_data(ui_widget *w, int index, const void *data, size_t n);
 int ui_view_image_failed(ui_widget *w, int index);
 int ui_view_images_from_files(ui_widget *w, const char *base_dir);
 
@@ -246,6 +247,16 @@ typedef struct {
   has no room: the image stays `[alt]` for good), `ENOMEM`. An answer for an
   earlier page (`ui_view_set_markdown` was called since the request) is ignored and
   gives 0: indexes are opaque and never repeat across pages, so just echo them.
+- `ui_view_set_image_data` answers the `UI_IMAGE` like `ui_view_set_image`, but `data` is
+  the encoded picture (PNG, JPEG, GIF, FVB; `n` bytes, copied) and the view converts it on
+  its worker thread: to the request's own `max_w` x `max_h`, the view's background and
+  Floyd-Steinberg dithering. Prefer it to `img_convert` + `ui_view_set_image`: converting
+  takes about 0.5 s a picture on the board, and on the UI thread the window stops answering
+  meanwhile. 0, or -1 with `errno`: `EINVAL` (bad index, no data, an index already answered
+  or being converted), `ENOMEM`, `EAGAIN` (no worker thread). A picture that cannot be
+  decoded logs one line to stderr and leaves `[alt]`; the picture shows when the worker
+  is done (the call itself returns at once). Ignored (0) when the page changed since the
+  request. `ui_view_images_from_files` uses it.
 - `ui_view_image_failed` says there is no picture for `index`: `[alt]` stays. 0
   (also for an earlier page's index), or -1 with `EINVAL` (not this page's, or
   already answered).

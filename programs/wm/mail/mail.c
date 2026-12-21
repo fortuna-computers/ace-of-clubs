@@ -70,7 +70,6 @@ static struct {
     body_att_t atts[BODY_ATT_MAX];  // its attachments
     size_t natts;
     bool allow_remote;              // pictures from the web are loaded for this message
-    int img_w, img_h;               // the box the view asked pictures for
     long long load_t0;              // when the HTML page went to ui_view_load_html (for the log)
     size_t load_len;                // and its size
     http_fetcher *fetch;            // pictures from the web, created at the first one
@@ -493,22 +492,14 @@ static void on_loaded(ui_widget *w, int event, void *arg, void *user)
     fprintf(stderr, "mail: view %zu KB html in %lld ms\n", app.load_len / 1024, now_ms() - app.load_t0);
 }
 
-// A picture of the message (job or web): convert it to fit the box the view gave and hand it over.
+// A picture of the message (job or web): the view converts it on its worker thread (to the box it
+// asked for), so the window keeps answering while a message's pictures arrive.
 static void give_image(int index, const void *data, size_t n)
 {
-    void *fvb = NULL;
-    size_t fvb_n = 0;
-    if (img_convert(data, n, app.img_w, app.img_h, ui_color(UI_COLOR_FIELD), IMG_DITHER_FS, &fvb, &fvb_n, NULL,
-                    NULL) < 0) {
-        fprintf(stderr, "mail: image %d: can't decode it: %s\n", index, strerror(errno));
-        ui_view_image_failed(app.view, index);
-        return;
-    }
-    if (ui_view_set_image(app.view, index, fvb, fvb_n) < 0) {
+    if (ui_view_set_image_data(app.view, index, data, n) < 0) {
         fprintf(stderr, "mail: image %d: can't show it: %s\n", index, strerror(errno));
         ui_view_image_failed(app.view, index);
     }
-    free(fvb);
 }
 
 static void show_part(const net_result_t *r)
@@ -544,8 +535,6 @@ static void on_image(ui_widget *w, int event, void *arg, void *user)
 {
     (void)w; (void)event; (void)user;
     const ui_view_image_req *q = arg;
-    app.img_w = q->max_w;
-    app.img_h = q->max_h;
     if (strncasecmp(q->src, "cid:", 4) == 0) {
         const mime_part_t *p = body_find_cid(app.root, q->src);
         net_job_t j = { .kind = NJ_PART, .uid = app.shown, .tag = q->index, .gen = app.gen };

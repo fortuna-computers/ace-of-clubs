@@ -32,12 +32,14 @@
 
 // A doc image's picture (17.6c). NONE: not asked yet; ASKED: UI_IMAGE sent;
 // SHOWN: uploaded to slot (fvb kept for UI_LOST); FAILED: "[alt]" for good.
-enum { PIC_NONE, PIC_ASKED, PIC_SHOWN, PIC_FAILED };
+// CONVERTING (18.16.6): ui_view_set_image_data took the bytes; the worker converts them.
+enum { PIC_NONE, PIC_ASKED, PIC_CONVERTING, PIC_SHOWN, PIC_FAILED };
 typedef struct {
     uint8_t state;
     int slot;
     void *fvb;
     size_t n;
+    int max_w;                // the box asked for (ASKED, CONVERTING)
 } md_pic;
 
 typedef struct md md;
@@ -1041,6 +1043,7 @@ static void request_images(ui_widget *w, md *m)
             const ui_view_img *g = &m->doc.imgs[L];
             ui_view_image_req r = { base + L, g->src, g->alt != NULL ? g->alt : "",
                                   m->lay.width - 2 * padv(m), IMG_MAX_H };
+            m->pics[L].max_w = r.max_w;
             ui_emit(w, UI_IMAGE, &r);
         }
         again = m->base != base;      // a new page set in the callback: ask for its images
@@ -1069,7 +1072,7 @@ static void pic_share(md *m, int i)
 {
     for (int k = i + 1; k < m->doc.nimgs; k++)
         if (m->lead[k] == i) {
-            m->pics[k] = (md_pic){ m->pics[i].state, -1, NULL, 0 };
+            m->pics[k] = (md_pic){ m->pics[i].state, -1, NULL, 0, 0 };
             m->isz[k] = m->isz[i];
         }
 }
@@ -1081,7 +1084,7 @@ static void pic_failed(md *m, int i)
         free(p->fvb);
         m->img_used -= pic_cost(m->isz[i].w, m->isz[i].h);
     }
-    *p = (md_pic){ PIC_FAILED, -1, NULL, 0 };
+    *p = (md_pic){ PIC_FAILED, -1, NULL, 0, 0 };
     m->isz[i] = (ui_view_isize){ 0, 0 };
     pic_share(m, i);
 }
@@ -1126,7 +1129,7 @@ int ui_view_set_image(ui_widget *w, int index, const void *fvb, size_t n)
         return ui__fail(fn, ENOSPC, "image %d (%s): the card took no %dx%d: %s", index, src, iw, ih,
                         strerror(e));
     }
-    m->pics[i] = (md_pic){ PIC_SHOWN, slot, copy, n };
+    m->pics[i] = (md_pic){ PIC_SHOWN, slot, copy, n, 0 };
     m->isz[i] = (ui_view_isize){ iw, ih };
     m->img_used += pic_cost(iw, ih);
     pic_share(m, i);
@@ -1497,8 +1500,35 @@ static bool relayout_async(ui_widget *w, md *m, bool keep_offset)
     return true;
 }
 
+// A picture converted on the worker (ui_view_set_image_data): show it, unless its page is gone.
+static void image_loaded(ui_view_job *j)
+{
+    md *m = loader_md(j->view);
+    int i = m != NULL ? j->index - m->base : -1;
+    if (m == NULL || j->dgen != m->dgen || i < 0 || i >= m->doc.nimgs
+        || m->pics[i].state != PIC_CONVERTING) {
+        ui__view_job_free(j);
+        return;
+    }
+    ui_widget *w = widget_of_md(m);
+    const char *src = m->doc.imgs[i].src;
+    if (j->err != 0) {
+        ui__fail("ui_view_set_image_data", j->err, "image %s: can't decode it: %s", src, strerror(j->err));
+        ui_view_image_failed(w, j->index);
+    } else {
+        ui_view_set_image(w, j->index, j->fvb, j->fvb_n);     // logs its own failures
+        if (m->pics[i].state == PIC_CONVERTING)
+            ui_view_image_failed(w, j->index);
+    }
+    ui__view_job_free(j);
+}
+
 void ui__view_loaded(ui_view_job *j)
 {
+    if (j->image) {
+        image_loaded(j);
+        return;
+    }
     if (j->relayout) {
         relayouted(j);
         return;
@@ -1565,6 +1595,44 @@ static int load(ui_widget *w, bool html, const char *text, size_t len, const cha
         ui__view_job_free(j);
         return ui__fail(who, err, "starting the worker: %s", strerror(err));
     }
+    return 0;
+}
+
+int ui_view_set_image_data(ui_widget *w, int index, const void *data, size_t n)
+{
+    static const char fn[] = "ui_view_set_image_data";
+    md *m = md_of(w, fn);
+    if (m == NULL)
+        return -1;
+    int i, r = pic_of(m, fn, index, &i);
+    if (r <= 0)
+        return r;
+    if (m->pics[i].state == PIC_CONVERTING)
+        return ui__fail(fn, EINVAL, "image %d (%s): already answered", index, m->doc.imgs[i].src);
+    if (data == NULL || n == 0)
+        return ui__fail(fn, EINVAL, "image %d (%s): no data", index, m->doc.imgs[i].src);
+    ui_view_job *j = calloc(1, sizeof *j);
+    if (j != NULL)
+        j->text = malloc(n);
+    int err = j == NULL || j->text == NULL ? ENOMEM : register_view(w, m);
+    if (err == 0) {
+        memcpy(j->text, data, n);
+        j->len = n;
+        j->image = true;
+        j->index = index;
+        j->view = m->id;
+        j->dgen = m->dgen;
+        j->max_w = m->pics[i].max_w > 0 ? m->pics[i].max_w : m->lay.width - 2 * padv(m);
+        j->max_h = IMG_MAX_H;
+        j->bg = bg_color(m);
+        if (ui__view_worker_submit(j) < 0)
+            err = errno;
+    }
+    if (err != 0) {
+        ui__view_job_free(j);
+        return ui__fail(fn, err, "image %d (%s): %s", index, m->doc.imgs[i].src, strerror(err));
+    }
+    m->pics[i].state = PIC_CONVERTING;
     return 0;
 }
 

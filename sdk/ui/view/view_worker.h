@@ -29,6 +29,13 @@ typedef struct ui_view_job {
     size_t len;
     char *charset;              // HTML only; NULL: sniff; a copy
     ui_view_lay_params lay;
+    // 18.16.6: a picture to convert (text/len: the encoded bytes). dgen: the view's document
+    // generation when asked, a different one on arrival drops the answer. Never dropped by a
+    // later job of the view.
+    bool image;
+    int index, max_w, max_h, bg;
+    void *fvb;                  // the answer: the FVB file (fvb_n bytes), or NULL with err
+    size_t fvb_n;
     // The answer (filled by the worker).
     int err;                    // 0 or an errno
     bool known;                 // HTML: the charset could be decoded
@@ -38,7 +45,7 @@ typedef struct ui_view_job {
 } ui_view_job;
 
 // Queues j (taken over on success) for the worker, and drops the queued jobs of the same view
-// (a running one finishes and is dropped on arrival). 0, or -1 and errno: EAGAIN when the
+// (a running one finishes and is dropped on arrival), except picture jobs, which stay. 0, or -1 and errno: EAGAIN when the
 // thread, the pipe or the watch cannot be made.
 int ui__view_worker_submit(ui_view_job *j);
 

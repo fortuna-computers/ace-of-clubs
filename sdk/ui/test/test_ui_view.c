@@ -1261,6 +1261,17 @@ static void test_image_link_lost_narrow(void)
 }
 
 // ui_view_images_from_files (17.6d): real files from programs/tests (17.6a's fixtures).
+// Runs the main loop until the fake card has seen `what` n times (at most 5 s): pictures given
+// with ui_view_set_image_data arrive from the worker thread.
+static void wait_count(const char *what, int n)
+{
+    for (int i = 0; i < 5000 && fake_count(what) < n; i++) {
+        assert(ui_dispatch() == 0);
+        usleep(1000);
+    }
+    assert(fake_count(what) == n);
+}
+
 static void test_images_from_files(void)
 {
     ui_window *win;
@@ -1270,7 +1281,8 @@ static void test_images_from_files(void)
     assert(ui_view_images_from_files(m, dir) == 0);
     fake_clear();
     set(m, "![a](img.png)\n");
-    assert(fake_count("image alloc") == 1 && fake_count("upload 0 ") == 1);
+    wait_count("image alloc", 1);
+    assert(fake_count("upload 0 ") == 1);
     // Missing file, a URL and an absolute path.
     fflush(stderr);
     fake_clear();
@@ -1284,13 +1296,86 @@ static void test_images_from_files(void)
     snprintf(md, sizeof md, "![abs](%s)\n", abs);
     assert(ui_view_images_from_files(m, "/nonexistent") == 0);
     set(m, md);
-    assert(fake_count("image alloc") == 1);
+    wait_count("image alloc", 1);
     // Off: a new page's images stay [alt] and are not asked for.
     assert(ui_view_images_from_files(m, NULL) == 0);
     fake_clear();
     set(m, "![a](img.png)\n");
     assert(fake_count("image alloc") == 0);
     assert(ui_view_images_from_files(NULL, "x") == -1);
+    ui_exit();
+}
+
+// ---- ui_view_set_image_data (18.16.6): the picture is converted on the worker ----
+
+static uint8_t *read_fix(const char *name, size_t *n)
+{
+    char path[PATH_MAX];
+    snprintf(path, sizeof path, "%s/%s", FIX_DIR, name);
+    FILE *f = fopen(path, "rb");
+    assert(f != NULL);
+    uint8_t *b = malloc(1 << 20);
+    *n = fread(b, 1, 1 << 20, f);
+    fclose(f);
+    assert(*n > 0);
+    return b;
+}
+
+static void test_image_data(void)
+{
+    ui_window *win;
+    ui_widget *m = setup_images(&win, 300, 200);
+    size_t n;
+    uint8_t *png = read_fix("img.png", &n);
+    set(m, "![a](a.png)\n\n![b](b.png)\n\n![c](c.png)\n");
+    assert(nreq == 3);
+    fake_clear();
+    // Several in a row all arrive; nothing is shown until the loop takes them.
+    assert(ui_view_set_image_data(m, reqs[0].index, png, n) == 0);
+    assert(ui_view_set_image_data(m, reqs[1].index, png, n) == 0);
+    assert(fake_count("image alloc") == 0);
+    // A second answer while it is converted: EINVAL.
+    quiet(true);
+    assert(ui_view_set_image_data(m, reqs[0].index, png, n) == -1 && errno == EINVAL);
+    assert(ui_view_set_image_data(m, reqs[2].index, NULL, 0) == -1 && errno == EINVAL);
+    assert(ui_view_set_image_data(m, 999, png, n) == -1 && errno == EINVAL);
+    quiet(false);
+    wait_count("image alloc", 2);
+    // Answered for good now.
+    quiet(true);
+    assert(ui_view_set_image_data(m, reqs[0].index, png, n) == -1 && errno == EINVAL);
+    quiet(false);
+    // Bad bytes: one stderr line, the image fails, and a later answer is EINVAL.
+    quiet(true);
+    assert(ui_view_set_image_data(m, reqs[2].index, "not a picture", 13) == 0);
+    for (int i = 0; i < 200; i++) {
+        assert(ui_dispatch() == 0);
+        usleep(1000);
+    }
+    quiet(false);
+    assert(fake_count("image alloc") == 2);
+    quiet(true);
+    assert(ui_view_set_image_data(m, reqs[2].index, png, n) == -1 && errno == EINVAL);
+    quiet(false);
+    // A page changed before the answer arrives drops it.
+    set(m, "![d](d.png)\n");
+    int stale = reqs[nreq - 1].index;
+    assert(ui_view_set_image_data(m, stale, png, n) == 0);
+    set(m, "![e](e.png)\n");
+    fake_clear();
+    for (int i = 0; i < 300; i++) {
+        assert(ui_dispatch() == 0);
+        usleep(1000);
+    }
+    assert(fake_count("image alloc") == 0);
+    // Destroyed with a job queued: nothing leaks or crashes.
+    assert(ui_view_set_image_data(m, reqs[nreq - 1].index, png, n) == 0);
+    ui_widget_destroy(m);
+    for (int i = 0; i < 300; i++) {     // the answer comes back and is dropped
+        assert(ui_dispatch() == 0);
+        usleep(1000);
+    }
+    free(png);
     ui_exit();
 }
 
@@ -1765,6 +1850,7 @@ int main(void)
     test_wide_code_select_and_find();
     test_wide_code_resize();
     test_images_from_files();
+    test_image_data();
     test_image_requests();
     test_image_answers();
     test_image_failed_and_stale();

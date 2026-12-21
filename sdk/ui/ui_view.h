@@ -159,6 +159,15 @@ typedef struct {
 // since the request: index answers are per ui_view_set_markdown.
 int ui_view_set_image(ui_widget *w, int index, const void *fvb, size_t n);
 
+// Like ui_view_set_image, but data is the encoded picture (any format img_convert reads, n bytes,
+// copied). The view converts it on its worker thread, so the window keeps answering (a picture
+// takes 0.5 s or more on the board), to the box of the request (max_w x max_h), the FIELD
+// color as background and Floyd-Steinberg, then shows it or, if it cannot be decoded, logs one
+// line to stderr and leaves "[alt]". 0, or -1 and errno: EINVAL (bad index, no data, index
+// already answered or being converted), ENOMEM, EAGAIN (no worker). Ignored (0) when the page
+// changed since the request. Link <image.h>'s library through the view (ACE_UI_VIEW).
+int ui_view_set_image_data(ui_widget *w, int index, const void *data, size_t n);
+
 // No image for index: "[alt]" stays. 0 (also for a page changed since), or
 // -1 and EINVAL (bad index, already answered).
 int ui_view_image_failed(ui_widget *w, int index);

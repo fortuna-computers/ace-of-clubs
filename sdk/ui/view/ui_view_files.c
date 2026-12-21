@@ -71,43 +71,37 @@ static void *read_file(const char *path, size_t *n)
     return buf;
 }
 
-static int convert(files_state *st, const ui_view_image_req *r, void **fvb, size_t *n)
+// Reads the picture a src names; its conversion is the view's (ui_view_set_image_data).
+static void *read_src(files_state *st, const ui_view_image_req *r, size_t *len)
 {
     char path[PATH_MAX];
     if (has_scheme(r->src)) {
         errno = EPROTONOSUPPORT;
-        return -1;
+        return NULL;
     }
     if (!ace_path_resolve(st->base, r->src, path, sizeof path)) {
         errno = ENAMETOOLONG;
-        return -1;
+        return NULL;
     }
-    size_t len;
-    void *data = read_file(path, &len);
-    if (data == NULL)
-        return -1;
-    int rc = img_convert(data, len, r->max_w, r->max_h, ui_color(UI_COLOR_FIELD), IMG_DITHER_FS,
-                         fvb, n, NULL, NULL);
-    int e = errno;
-    free(data);
-    errno = e;
-    return rc;
+    return read_file(path, len);
 }
 
 static void on_image(ui_widget *w, int event, void *arg, void *user)
 {
     (void)event;
     const ui_view_image_req *r = arg;
-    void *fvb;
     size_t n;
-    if (convert(user, r, &fvb, &n) < 0) {
+    void *data = read_src(user, r, &n);
+    if (data == NULL) {
         fprintf(stderr, "ui_view: image %s: %s\n", r->src, strerror(errno));
         ui_view_image_failed(w, r->index);
         return;
     }
-    if (ui_view_set_image(w, r->index, fvb, n) < 0)
+    if (ui_view_set_image_data(w, r->index, data, n) < 0) {
         fprintf(stderr, "ui_view: image %s: %s\n", r->src, strerror(errno));
-    free(fvb);
+        ui_view_image_failed(w, r->index);
+    }
+    free(data);
 }
 
 static void on_destroyed(ui_widget *w, int event, void *arg, void *user)

@@ -15,6 +15,7 @@
 #include <string.h>
 #include <unistd.h>
 
+#include "image.h"
 #include "ui.h"
 
 #define STACK_BYTES (32 * 1024)
@@ -37,6 +38,7 @@ void ui__view_job_free(ui_view_job *j)
     free(j->text);
     free(j->charset);
     free(j->isz);
+    free(j->fvb);
     ui__view_layout_free(&j->layout);
     ui__view_free(&j->doc);
     free(j);
@@ -45,6 +47,15 @@ void ui__view_job_free(ui_view_job *j)
 static void run(ui_view_job *j)
 {
     bool known = true;
+    if (j->image) {
+        errno = 0;
+        if (img_convert(j->text, j->len, j->max_w, j->max_h, j->bg, IMG_DITHER_FS, &j->fvb, &j->fvb_n,
+                        NULL, NULL) < 0)
+            j->err = errno != 0 ? errno : EINVAL;
+        free(j->text);
+        j->text = NULL;
+        return;
+    }
     if (j->relayout) {
         j->err = ui__view_lay_out(&j->lay, j->src, j->isz, &j->layout, &j->bar);
         return;
@@ -168,7 +179,7 @@ int ui__view_worker_submit(ui_view_job *j)
     while (*pp != NULL) {
         ui_view_job *q = *pp;
         // A new page replaces everything queued for the view; a relayout only an older relayout.
-        if (q->view == j->view && (!j->relayout || q->relayout)) {
+        if (!j->image && !q->image && q->view == j->view && (!j->relayout || q->relayout)) {
             *pp = q->next;
             if (in_tail == q)
                 in_tail = prev;

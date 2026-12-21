@@ -65,7 +65,6 @@ Bugs Andre reports one by one, grouped by application: an application is a row `
 | 18.12 Web browser | | | — |
 | 18.13 RSS reader | | | — |
 | 18.16 Mail | | | — |
-| &nbsp;&nbsp;&nbsp;18.16.6 Mail feels unresponsive while it loads the images (Andre, 2026-12-21). Plan: view-image-worker. | ✅ | M | Opus |
 | &nbsp;&nbsp;&nbsp;18.16.7 Convert pictures off the UI thread in wiki, web, rss, news, gopherwin and gemini with `ui_view_set_image_data` (after 18.16.6; document.md "Pictures converted on the view's worker (18.16.6)"). | | | |
 
 

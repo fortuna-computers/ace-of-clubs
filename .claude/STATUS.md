@@ -18,7 +18,7 @@ needs.
 - **Run `/test`**: the full battery has not run since 18.16.5c and 17.15e's kernel change (`f4218468`: 32 fds per process, 24 sockets, 12 TLS sessions).
 - 17.15e done 2026-12-21: `wiki` shows pictures (`modules/apps/wiki.md`). Open: the view's 192 KB picture budget, counting open sockets (OPEN_QUESTIONS "Wiki pictures and view loading").
 - Async HTML (18.16.5a-c, done 2026-12-20): `ui_view_load_html` lays pages out on a worker thread (`UI_LOADED`); mail, wiki and web use it (`modules/apps/document.md`).
-- Planned, ready for `/dev`: 16.66a (board battery timing, plan `battery-timing`), 16.64 (Settings Memory page labels), 18.8.2a (CP/M software on the ROM drives), 16.69 (attach to a live board) and the small 18.x bugs marked ✅ in `TASKS.md`. Waiting: 9.15d (Andre's art sheet), 16.8d (card firmware). Not planned: 16.4, 16.52 (internal RAM runs out; `memwatch` done, plan `ram-hunt` left), 16.66, 17.20.
+- Planned, ready for `/dev`: 16.66a (board battery timing, plan `battery-timing`), 16.64 (Settings Memory page labels), 18.8.2a (CP/M software on the ROM drives), and the small 18.x bugs marked ✅ in `TASKS.md`. Waiting: 9.15d (Andre's art sheet), 16.8d (card firmware). Not planned: 16.4, 16.52 (internal RAM runs out; `memwatch` done, plan `ram-hunt` left), 16.66, 17.20.
 - Hand checks for Andre and what the battery leaves out: `COVERAGE.md`, "Checks by hand".
 - Docs left: screenshots of the Start menu and Wi-Fi drop-down (need a click/F10 on the card); re-verify on the board the "Hung programs" and "Pointer grab" texts (`doc/developer/gui/gui-overview.md`); check `doc/internals/hardware.md`'s pinout against the schematic; the ABI lacks `strtok` and `getopt`; no Lua binding for `ace_tls_*`, `ace_utf8_*`.
 
@@ -35,6 +35,7 @@ needs.
 
 ## Notes
 - Board tests: `make board-test` in `kernel/`, after `make flash` (it does not flash); `BOARD_TEST_ARGS="sh vi"` for some files; `test/board/README.md`.
+- Inspect a live board without resetting it: `kernel/tools/attach.sh [-k] [cmd...]` (sh: ps + memwatch; `-k`: kshell, ps + heap; wrapper over `kshell-drive.sh`, `test/board/README.md`).
 - Quick board commands: `kernel/tools/kshell-drive.sh "cmd" "cmd2@3"` types into sh (or kshell, once `kshell` entered it) over the debug USB port and prints the `tty0 <`/`>` and kshell's `con <`/`>` mirror lines. Screenshots: `kernel/tools/screenshot.py [-w] out.png` (WM running).
 - Test programs live in `/sys/tests` (`programs/tests/`): `fdtest`, `pipetest`, `acetest`, `threadtest`, `mqtest`, `socktest`, `wifitest`, `tlstest`, `dltest`, `crash` and more; rerun them after kernel changes.
 - Plan files written before 1.7 (2026-12-14) name the old `/sys/<name>` and `programs/<name>` paths; now `/sys/sh`, `/sys/wm`, `programs/sh/`, `programs/wm/`.

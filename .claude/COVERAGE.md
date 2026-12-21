@@ -521,6 +521,10 @@ On purpose, or not possible from the UART:
 ## Checks by hand
 - Frotz Theme dialog (18.9.3): open `frotz` with a story, View > Theme..., Cancel, close. It must not reboot (frotz overflowed its 8 KB stack at 9.8 KB peak; now 16 KB). `bt.lua` cannot click a menu, so the battery cannot cover it.
 - Terminal window (18.7.2): type and erase with Backspace in the terminal; the line must not flicker (the battery cannot see the screen).
+- Start menu (18.3.2): press F10 or click the Start button; Terminal is the first entry, with a separator under it, and it opens a terminal. `wm.t` does not look at the menu.
+- Wiki big article (18.11.2): with Wi-Fi, `wiki "United States"` opens by sections with a status line saying so (no error). `test_wiki_api.c` covers the parse errors.
+- Web entities (18.12.2): `web` on textfiles.com shows `&nbsp`, `&copy` without `;` decoded. The unit tests cover the tokenizer.
+- Live board (16.69): `kernel/tools/attach.sh` on a running board shows ps and memwatch with no boot banner and uptime keeps growing (the smoke test passed; `make monitor` is not tested and may reset).
 - Board runner, lost card (16.65c): unplug the card's power during `run.py wm notepad calc`; the report shows one failing file, then `card lost after X.t` skips and `graphics card: lost after X.t`.
 - CP/M (14.26c): the Start menu entry `Emulators` > `CP/M` opens `cpm` in a terminal window; play Zork a bit; edit a file in WordStar and save it on B:; compile a program in Turbo Pascal; start `cpm` with no SD card (drive B: unavailable). `test_cpm.py` covers the prompt, `DIR` of the ROM drive, Zork's start and quit, MBASIC saving to B:, the R/O error on A:.
 

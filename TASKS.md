@@ -74,6 +74,8 @@ Bugs Andre reports one by one, grouped by application: an application is a row `
 | 18.8 CP/M emulator | | | — |
 | &nbsp;&nbsp;&nbsp;18.8.2a Add Ladder, Catchum, Sargon Chess, VDE, NSWEEP, F83 Forth to the ROM drives (unpack crunched archives; VDE set up on the board). | plan: cpm-drives-software | M | |
 | &nbsp;&nbsp;&nbsp;18.8.4 Add a README to the CP/M emulator (Andre, 2026-12-21). | | | |
+| 18.9 Frotz | | | — |
+| &nbsp;&nbsp;&nbsp;18.9.3 Frotz: after a game opens, clicking Theme... reboots the computer (Andre, 2026-12-21). | | | |
 | 18.11 Wikipedia | | | — |
 | &nbsp;&nbsp;&nbsp;18.11.2 Loading "United States" in `wiki` shows "response is not JSON" (Andre, 2026-12-21). | | | |
 | 18.12 Web browser | | | — |

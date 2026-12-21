@@ -46,6 +46,9 @@ Then:
 tmux new -s queue .claude/skills/dev/queue.sh
 ```
 
+Already inside tmux (`tmux new` refuses to nest), open it as a window instead:
+`tmux new-window -n queue -c ~/prj/ace-of-clubs .claude/skills/dev/queue.sh`.
+
 - **Dependency check**: before starting, a short read-only Claude call (Sonnet) reads `TASKS.md` and the
   plans, inserts each listed task's missing (not yet done) dependencies right before the first item that
   needs them, and moves a listed dependency that comes too late. The driver rewrites `NEXT.txt`, prints the

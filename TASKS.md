@@ -69,7 +69,6 @@ Bugs Andre reports one by one, grouped by application: an application is a row `
 | &nbsp;&nbsp;&nbsp;18.11.3 After using some programs, every article `wiki` opens shows "Out of memory" (Andre, 2026-12-21). Also seen system-wide: `cpm` fails with "Not enough space" (ENOMEM) while only init, sh and wm run, so likely a kernel/wm leak or fragmentation. Probably the same bug as 16.52. Notes: TASK_NOTES 18.11.3. | | | |
 | 18.12 Web browser | | | — |
 | 18.13 RSS reader | | | — |
-| &nbsp;&nbsp;&nbsp;18.13.3 Remove the "Today" button from the RSS reader (Andre, 2026-12-21). Plan: rss-no-today. | ✅ | S | Haiku |
 | 18.16 Mail | | | — |
 | &nbsp;&nbsp;&nbsp;18.16.6 Mail feels unresponsive while it loads the images (Andre, 2026-12-21). Plan: view-image-worker. | ✅ | M | Opus |
 | &nbsp;&nbsp;&nbsp;18.16.7 Convert pictures off the UI thread in wiki, web, rss, news, gopherwin and gemini with `ui_view_set_image_data` (after 18.16.6; document.md "Pictures converted on the view's worker (18.16.6)"). | | | |

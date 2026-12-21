@@ -132,34 +132,3 @@ void rss_date_text(time_t date, const char *raw, time_t now, char *out, size_t s
         fmt = tm.tm_yday == cur.tm_yday ? "%H:%M" : "%b %d %H:%M";
     strftime(out, size, fmt, &tm);
 }
-
-static int today_cmp(const void *a, const void *b)
-{
-    const rss_today_ref *x = a, *y = b;
-    if (x->date != y->date)
-        return x->date > y->date ? -1 : 1;
-    if (x->feed != y->feed)
-        return x->feed - y->feed;
-    return x->item - y->item;
-}
-
-int rss_today_items(const rss_doc *const *docs, int n, time_t now, rss_today_ref *out, int max)
-{
-    struct tm cur, tm;
-    int count = 0;
-    if (localtime_r(&now, &cur) == NULL)
-        return 0;
-    for (int f = 0; f < n; f++) {
-        if (docs[f] == NULL)
-            continue;
-        for (int k = 0; k < docs[f]->nitems && count < max; k++) {
-            time_t d = docs[f]->items[k].date;
-            if (d == 0 || localtime_r(&d, &tm) == NULL)
-                continue;
-            if (tm.tm_year == cur.tm_year && tm.tm_yday == cur.tm_yday)
-                out[count++] = (rss_today_ref){ f, k, d };
-        }
-    }
-    qsort(out, (size_t)count, sizeof *out, today_cmp);
-    return count;
-}

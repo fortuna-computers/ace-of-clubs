@@ -16,14 +16,3 @@ char *rss_page_html(const rss_doc *d, int i, size_t *len);
 // at `now`, in local time: "14:05" for today, "Dec 19 14:05" for another day of this year,
 // "2025-12-19 14:05" for another year. With date 0, the feed's own text `raw` (cut to fit).
 void rss_date_text(time_t date, const char *raw, time_t now, char *out, size_t size);
-
-// One article of the Today feed: item `item` of feed `feed` (an index into the docs given).
-typedef struct {
-    int feed, item;
-    time_t date;
-} rss_today_ref;
-
-// The items of docs[0..n) (NULL: a feed not loaded) dated on the same local day as `now`, newest
-// first (equal dates keep the feed order, then the item order), at most `max` of them, into out.
-// An item with date 0 is left out. Returns how many.
-int rss_today_items(const rss_doc *const *docs, int n, time_t now, rss_today_ref *out, int max);

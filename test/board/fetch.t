@@ -2,6 +2,9 @@
 # Each case writes a canned reply to R, starts "nc -l PORT < R > Q &" (Q is
 # the request as received) and gives it a second to come up. Every body ends
 # with a newline so the runner's end marker starts a line.
+# The sleeps stay (16.65e3): nc -l has no ready signal, and a probe connection would
+# use up its only one; the "sleep 1; head Q" ones give nc time to write Q after
+# the client has gone (sh has no `wait`).
 % timeout 30
 
 # --- a plain GET to stdout

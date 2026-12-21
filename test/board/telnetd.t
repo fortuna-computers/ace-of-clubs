@@ -19,14 +19,16 @@ telnetd: remote.allow: 'x' is not lan or any
 ? 0
 
 # --- start; a login with the right password
-$ lua -e 'P=require("posix") f=P.open("LOG","w") pid=P.spawn({"/sys/sh/telnetd","-p","2323"},{stderr=f}) io.open("PID","w"):write(pid):close()'
-$ sleep 1; cat LOG
+$ lua /sd/tests/bt.lua spawn td /sys/sh/telnetd -p 2323
+$ lua /sd/tests/bt.lua wait-file td.err 'listening on port'
+$ cat td.err
 telnetd: listening on port 2323
 $ sh -c 'sleep 2; echo pw; sleep 1; echo "echo hi-\$TERM"; sleep 1; echo exit' | telnet 127.0.0.1 2323 > OUT; grep -c '^hi-xterm-16color' OUT
 1
 $ grep -c 'Ace of Clubs telnet' OUT
 1
-$ sleep 1; cat LOG
+$ lua /sd/tests/bt.lua wait-file td.err 'closed'
+$ cat td.err
 telnetd: listening on port 2323
 ~ telnetd: 127\.0\.0\.1: connected
 ~ telnetd: 127\.0\.0\.1: logged in
@@ -41,6 +43,7 @@ $ grep -c 'Connection closed' OUT
 
 # --- a client that drops: the slot and the pty are freed
 # (nc gives up after 2 s of silence and closes the socket with the shell still running)
+# the sleeps in the sh -c scripts are the typing speed of the client, and nc -w is a timeout
 $ sh -c 'sleep 1; echo pw; sleep 1' | nc -w 2 127.0.0.1 2323 > /dev/null; sleep 1; sh -c 'sleep 1; echo pw; sleep 1; echo exit' | telnet 127.0.0.1 2323 > OUT; grep -c 'Password' OUT
 1
 
@@ -53,14 +56,16 @@ $ sleep 6 | telnet 127.0.0.1 2323 > C3 &
 ~ \[\d+\]
 $ sleep 6 | telnet 127.0.0.1 2323 > C4 &
 ~ \[\d+\]
+# the clients hold their connections for 6 s (time is the thing under test); the 1 s lets all four connect
 $ sleep 1; telnet 127.0.0.1 2323 < /dev/null | grep -c 'too many sessions'
 1
 $ sleep 6
 
 # --- killing telnetd ends its sessions and frees what they held
-$ lua -e 'P=require("posix") P.kill(tonumber(io.open("PID"):read("a")),15) P.sleep(1)'
-$ lua -e 'P=require("posix") f=P.open("LOG","w") pid=P.spawn({"/sys/sh/telnetd","-p","2323"},{stderr=f}) io.open("PID","w"):write(pid):close()'
-$ sleep 1; sh -c 'sleep 1; echo pw; sleep 1; echo exit; sleep 1' | telnet 127.0.0.1 2323 | grep -c 'Password'
+$ lua /sd/tests/bt.lua stop td
+$ lua /sd/tests/bt.lua spawn td /sys/sh/telnetd -p 2323
+$ lua /sd/tests/bt.lua wait-file td.err 'listening on port'
+$ sh -c 'sleep 1; echo pw; sleep 1; echo exit; sleep 1' | telnet 127.0.0.1 2323 | grep -c 'Password'
 1
-$ lua -e 'P=require("posix") P.kill(tonumber(io.open("PID"):read("a")),15) P.sleep(1)'
-$ rm PID LOG OUT C1 C2 C3 C4
+$ lua /sd/tests/bt.lua stop td
+$ rm td.pid td.out td.err OUT C1 C2 C3 C4

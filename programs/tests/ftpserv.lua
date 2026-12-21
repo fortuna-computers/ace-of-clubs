@@ -3,6 +3,7 @@
 -- One client at a time, until killed (or after the first client has gone with -once). Paths
 -- are confined to ROOT. It prints one line per command on stdout ("> CMD ARG", the
 -- password as "****") for the test to check. Flags:
+--   -ready    print "# listening" once the port is open
 --   -once     exit when the first client has gone (QUIT or not)
 --   -nomlsd   MLSD is not in FEAT and answers 500
 --   -noepsv   EPSV answers 500 (clients fall back to PASV)
@@ -15,7 +16,7 @@ local posix = require "posix"
 
 local port, root = tonumber(arg[1]), arg[2]
 if not port or not root then
-  io.stderr:write("usage: lua ftpserv.lua PORT ROOT [-once -nomlsd -noepsv -dos -drop -slow]\n")
+  io.stderr:write("usage: lua ftpserv.lua PORT ROOT [-once -nomlsd -noepsv -dos -drop -slow -ready]\n")
   os.exit(2)
 end
 root = root:gsub("/+$", "")
@@ -198,6 +199,7 @@ local function serve(c)
 end
 
 local server = assert(socket.bind("127.0.0.1", port))
+if flags.ready then print("# listening") end -- a test waits for this line (bt.lua wait-file)
 while true do
   local c = server:accept()
   serve(c)

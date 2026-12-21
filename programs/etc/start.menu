@@ -35,6 +35,7 @@ RSS Reader = /sys/wm/rss
 Weather = /sys/wm/weather
 News = /sys/wm/news
 Mail = /sys/wm/mail
+Usenet = /sys/wm/usenet
 
 [Programming]
 IDE = /sys/wm/ide

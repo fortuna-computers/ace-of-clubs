@@ -14,6 +14,10 @@ text articles of Usenet newsgroups over NNTP (RFC 3977), on the NNTP client `sdk
 - `programs/wm/usenet/threads.[ch]` (17.20b): `threads_build` (parents from `References`, cycles broken, display order) and `threads_parse_date` (RFC 5322).
 - `programs/wm/usenet/article.[ch]` (17.20b): `article_split`, `article_text` (first text/plain part, QP/base64, charset, yEnc/uuencode hidden), `article_render` (Markdown for `ui_view`; its own escape, blockquotes by depth).
 - `programs/wm/usenet/post.[ch]` (17.20b): follow-up groups, subject (via `reply_subject` of `programs/wm/mail/mail_reply.c`, which the build of 17.20c must add) and References, quote and new-post texts.
+- `programs/wm/usenet/usenet_conf.[ch]` (17.20c): `[usenet]` keys, `~/.usenet-password`, `~/.usenet-signature`; `host:port` is `mail_hostport` of `programs/wm/mail/mail_conf.c`.
+- `programs/wm/usenet/usenet_net.[ch]` (17.20c): the network thread after `mail_net.c`: jobs COUNTS (GROUP of each subscribed group), LIST, GROUP (+OVER page), ARTICLE, TEST; one connection, reconnect once on EIO; answers through a pipe.
+- `programs/wm/usenet/usenet_options.[ch]`, `usenet_sub.[ch]` (17.20c): the Options and Subscribe dialogs (results of TEST and LIST are handed to them by `usenet.c`).
+- `programs/wm/usenet/usenet.c` (17.20c): the window (group list, `ui_tree` of threads, `ui_view`), menus, read marks. `rom.cmake` builds it with `mail_conf.c` and `mail_reply.c` of mail.
 - `programs/wm/usenet/test/test_newsrc.c`, `test_threads.c`, `test_article.c`, `test_post.c`: host tests (`test/host.mk`).
 
 ## Decisions

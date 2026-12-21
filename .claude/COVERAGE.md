@@ -520,6 +520,9 @@ On purpose, or not possible from the UART:
   from kshell, `edit`'s PgUp/PgDn, sideways scrolling, a file over 64 KB,
   and a resize while editing.
 
+### `usenet.t`: the newsreader window (17.20c)
+No NNTP server on the board. Without the WM it exits 1; with no `[usenet]` server the Options dialog opens and the status line says "No server set up"; with a refused port and a subscribed group in `.newsrc` the window stays and the connection error is on the status line (and `.newsrc` is untouched); with no subscribed group the line says "No groups". Left out: the Subscribe dialog (a menu item), the group list, the thread tree and the article (by hand).
+
 ## Checks by hand
 - Frotz Theme dialog (18.9.3): open `frotz` with a story, View > Theme..., Cancel, close. It must not reboot (frotz overflowed its 8 KB stack at 9.8 KB peak; now 16 KB). `bt.lua` cannot click a menu, so the battery cannot cover it.
 - Terminal window (18.7.2): type and erase with Backspace in the terminal; the line must not flicker (the battery cannot see the screen).
@@ -631,3 +634,4 @@ Neither by the battery nor by hand yet.
 - XM playback (16.39d): `player` plays a real XM (a song of 4 to 16 channels): sound clean, no crackle, seek bar jumps land on the right notes, the title and the `44.1kHz XM 8ch` line show; next to a busy game it keeps up (libxm costs ~0.8 us a frame per channel, TASKS 16.39c).
 - Terminal inset (16.42): set `inset_h` to 3 in Terminal Settings: the empty space is at the left, the scroll bar stays at the window's right edge (also after a resize and with a new font); the right side has no extra gap between text and bar.
 - Palette file (`sdk/ace.pal`): load it in GrafX2 (Palette > Load): the 16 colors of the card in slots 0-15, the rest black (a1cf5ca).
+- **Usenet against a real server (17.20c)**: `usenet` with an Eternal September account (is the server still up in 2026? if not, pick another free text server): Options > Test connection says posting is allowed; Subscribe... `comp.lang.*` lists groups and Subscribe adds one with a count; opening it shows the thread tree (replies indented, `*` unread), an article shows its header block and quotes as blockquotes, Load older articles adds a page, Mark group read zeroes the count, quit and reopen keep the marks (`~/.newsrc`).

@@ -242,7 +242,12 @@ static int add_line(newsrc_t *nr, char *line)
         }
         return 0;
     }
-    e->g.name = strndup(line, (size_t)(sep - line));
+    size_t nlen = (size_t)(sep - line);     // the SDK's libc has no strndup
+    e->g.name = malloc(nlen + 1);
+    if (e->g.name != NULL) {
+        memcpy(e->g.name, line, nlen);
+        e->g.name[nlen] = '\0';
+    }
     if (e->g.name == NULL) {
         nr->n--;
         errno = ENOMEM;
@@ -258,19 +263,40 @@ int newsrc_load(newsrc_t *nr, const char *path)
     FILE *f = fopen(path, "r");
     if (f == NULL)
         return errno == ENOENT ? 0 : -1;
-    char *line = NULL;
-    size_t cap = 0;
-    ssize_t len;
+    // The whole file in memory (the SDK's libc has no getline; a group's line can be long).
+    char *buf = NULL;
+    size_t len = 0, cap = 0;
     int rc = 0;
-    while ((len = getline(&line, &cap, f)) >= 0) {
-        while (len > 0 && (line[len - 1] == '\n' || line[len - 1] == '\r'))
-            line[--len] = '\0';
-        if (add_line(nr, line) != 0) {
-            rc = -1;
+    for (;;) {
+        if (len + 1 >= cap) {
+            char *grown = realloc(buf, cap == 0 ? 4096 : cap * 2);
+            if (grown == NULL) {
+                errno = ENOMEM;
+                rc = -1;
+                break;
+            }
+            buf = grown;
+            cap = cap == 0 ? 4096 : cap * 2;
+        }
+        size_t got = fread(buf + len, 1, cap - len - 1, f);
+        if (got == 0)
             break;
+        len += got;
+    }
+    if (rc == 0) {
+        buf[len] = '\0';
+        for (char *line = buf; *line != '\0' && rc == 0;) {
+            char *nl = strchr(line, '\n');
+            size_t ll = nl != NULL ? (size_t)(nl - line) : strlen(line);
+            char keep = line[ll];
+            line[ll] = '\0';
+            if (ll > 0 && line[ll - 1] == '\r')
+                line[ll - 1] = '\0';
+            rc = add_line(nr, line) != 0 ? -1 : 0;
+            line += ll + (keep == '\n' ? 1 : 0);
         }
     }
-    free(line);
+    free(buf);
     int err = errno;
     if (ferror(f))
         rc = -1;

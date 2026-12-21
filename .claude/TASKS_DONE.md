@@ -493,6 +493,7 @@ What the shell (3) needs from the kernel.
 - [x] 17.16c `news`: the article's `main` picture (`show-fields=...,main`, before the body in `news_page`), pictures fetched one at a time after the article with the RSS reader's `rss_images` queue/cache (shared file, not copied) and `img_convert`, links to Guardian articles open in place; host tests, doc page; done 2026-12-19.
 - [x] 17.20a NNTP client `sdk/mail/nntp.[ch]` (open with MODE READER and AUTHINFO, GROUP, OVER/XOVER, LIST ACTIVE, ARTICLE, POST) in `ACE_MAIL`, port 563 implicit TLS in `mconn_implicit_tls`, host test `test_nntp.c` with a fake server, `doc/developer/lib-mail.md` section; done 2026-12-21.
 - [x] 17.20b The usenet program's pure parts in `programs/wm/usenet/` (`newsrc`, `threads` with the RFC 5322 date parser, `article`, `post`), host tests `test_newsrc`, `test_threads`, `test_article`, `test_post`; done 2026-12-21.
+- [x] 17.20c `programs/wm/usenet/` reading window: `usenet_conf`, `usenet_net` (NNTP thread), `usenet_options`, `usenet_sub` (Subscribe dialog), `usenet.c` (groups with unread counts, thread tree, article view, `.newsrc` marks), `rom.cmake`, Start menu entry, board test `usenet.t`, `doc/user/apps/gui/usenet.md`; done 2026-12-21.
 
 ### 18. Emulators
 

@@ -156,9 +156,14 @@ static void paint_bar(ui_widget *w, const stackbar *s, int x, int y, int width)
 static void paint_legend(ui_widget *w, const stackbar *s, int x, int y, int width, int pitch)
 {
     int text = ui_color(UI_COLOR_TEXT), edge = ui_color(UI_COLOR_EDGE);
+    int face = ui_color(UI_COLOR_FACE);
     int col_w = width / 2;
-    for (int i = 0; i < s->n && i < LEGEND_MAX; i++) {
+    for (int i = 0; i < LEGEND_MAX; i++) {
         int cx = x + (i / 3) * col_w, cy = y + (i % 3) * pitch;
+        // Erase the cell first, also the ones past n: rows of parts that went away.
+        ui_draw_rect(w, cx, cy, col_w, pitch, face, true);
+        if (i >= s->n)
+            continue;
         int sy = cy + (pitch - 7) / 2;
         ui_draw_rect(w, cx, sy, 7, 7, edge, false);
         if (s->colors[i] >= 0) {
@@ -188,8 +193,9 @@ static int stackbar_proc(ui_widget *w, int msg, void *arg)
         int x, y, cw, ch;
         ui_widget_rect(w, &x, &y, &cw, &ch);
         int fh = ui_font_height(w);
-        ui_draw_text(w, 0, 0, s->title, ui_color(UI_COLOR_TEXT), -1);
         int bar_y = fh + 2;
+        ui_draw_rect(w, 0, 0, cw, bar_y, ui_color(UI_COLOR_FACE), true);   // erase the old title
+        ui_draw_text(w, 0, 0, s->title, ui_color(UI_COLOR_TEXT), -1);
         paint_bar(w, s, 0, bar_y, cw);
         int legend_y = bar_y + BAR_H + 2;
         int pitch = (ch - legend_y) / 3;
@@ -212,10 +218,18 @@ void sw_stackbar_set(ui_widget *bar, const char *title, const ace_mem_part_t *pa
     stackbar *s = ui_widget_data(bar);
     if (n > ACE_MEM_PARTS_MAX)
         n = ACE_MEM_PARTS_MAX;
-    snprintf(s->title, sizeof s->title, "%s", title);
-    memcpy(s->parts, parts, n * sizeof parts[0]);
-    memcpy(s->colors, colors, n * sizeof colors[0]);
-    s->n = n;
-    s->scale = scale;
+    // Build the new state with zeros past n, so the whole struct compares with memcmp.
+    stackbar next;
+    memset(&next, 0, sizeof next);
+    snprintf(next.title, sizeof next.title, "%s", title);
+    if (n > 0) {
+        memcpy(next.parts, parts, n * sizeof parts[0]);
+        memcpy(next.colors, colors, n * sizeof colors[0]);
+    }
+    next.n = n;
+    next.scale = scale;
+    if (memcmp(s, &next, sizeof next) == 0)
+        return;     // same content: no repaint (the 2 s refresh would flicker for nothing)
+    memcpy(s, &next, sizeof *s);   // not a struct copy: keeps the padding zero
     ui_widget_invalidate(bar);
 }

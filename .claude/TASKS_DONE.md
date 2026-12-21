@@ -314,6 +314,7 @@ What the shell (3) needs from the kernel.
 - [x] 14.12 SSH server `sshd` (was 8.7): own engine on the shared `programs/lib/ssh/`, Ed25519 key and password login, shell/exec on a pty or pipes, SFTP for `scp`/`sftp` (a-e above); done 2026-12-20.
 
 ### 16. Bugs and improvements
+- [x] 16.64 Settings Memory page: `stackbar` (`programs/wm/settings/settings_widgets.c`) erases its title line and all six legend cells with the face color before drawing, and `sw_stackbar_set` does nothing when the content is unchanged; done 2026-12-21.
 - [x] 16.69 `kernel/tools/attach.sh [-k] [-l LOG] [COMMAND[@SECONDS]...]`: runs sh (or, with `-k`, kshell, left again with `exit`) commands on a live board over the debug USB port, through `kshell-drive.sh`, without resetting it (smoke test: three runs, no boot banner, uptime and pids kept growing); docs in `test/board/README.md` "Looking at a live board"; done 2026-12-21.
 
 - [x] 16.1 Faster development tasks: `boot.t` stops listing `/sys/tests`, a code map for the WM.

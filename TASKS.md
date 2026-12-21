@@ -43,8 +43,6 @@ Tasks not yet implemented. Planned: ✅ when a plan file exists. When a task is 
 
 | Task | Planned | Effort | Model |
 |---|:-:|---|---|
-| 17.20 Usenet newsreader `usenet` (NNTP, text only, read and post), in the `[Internet]` menu (Andre, 2026-12-19). Plan `usenet.md`. | ✅ |  | — |
-| 17.20d Posting: `compose_t.newsgroups`, compose window, follow-up. Plan `usenet.md`. | ✅ | M | Sonnet |
 
 ### 18. Later bugs
 

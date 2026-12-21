@@ -239,6 +239,16 @@ static void do_counts(const net_job_t *j, net_result_t *r)
     }
 }
 
+// A POST is never repeated by the network thread: a connection that broke after the article went
+// out may have posted it, and the user decides whether to send it again.
+static void do_post(const net_job_t *j, net_result_t *r)
+{
+    char why[200] = "";
+    errno = 0;
+    if (j->post == NULL || nntp_post(&g.nntp, j->post, j->post_len, why, sizeof why) < 0)
+        set_err(r, j->post == NULL ? "nothing to post" : why);
+}
+
 // Tries the job's own account on a connection of its own: log in, quit. The app's connection is
 // closed first (one TLS session at a time costs less memory); the next job reconnects.
 static void do_test(const net_job_t *j, net_result_t *r)
@@ -268,6 +278,7 @@ static void run_once(const net_job_t *j, net_result_t *r)
     case NJ_LIST: do_list(j, r); break;
     case NJ_GROUP: do_group(j, r); break;
     case NJ_ARTICLE: do_article(j, r); break;
+    case NJ_POST: do_post(j, r); break;
     case NJ_TEST: break;
     }
     if (r->err == 0)
@@ -304,7 +315,7 @@ static void run_job(const net_job_t *j, net_result_t *r)
     bool was_open = g.open;
     run_once(j, r);
     // A connection the server dropped while idle fails the first command on it: reconnect, once.
-    if (r->err == EIO && was_open) {
+    if (r->err == EIO && was_open && j->kind != NJ_POST) {
         drop_connection();
         result_clear(r);
         r->err = 0;
@@ -335,11 +346,13 @@ static int worker(void *arg)
         net_result_t *r = calloc(1, sizeof *r);
         if (r == NULL) {
             free(job.names);
+            free(job.post);
             continue;
         }
         run_job(&job, r);
         memset(job.pass, 0, sizeof job.pass);
         free(job.names);
+        free(job.post);
         mtx_lock(&g.lock);
         if (g.nresults < sizeof g.results / sizeof g.results[0]) {
             g.results[g.nresults++] = r;
@@ -448,8 +461,10 @@ void net_stop(void)
     thrd_join(g.thread, NULL);
     for (size_t i = 0; i < g.nresults; i++)
         net_result_free(g.results[i]);
-    for (size_t i = 0; i < g.njobs; i++)
+    for (size_t i = 0; i < g.njobs; i++) {
         free(g.jobs[i].names);
+        free(g.jobs[i].post);
+    }
     close(g.done[0]);
     close(g.done[1]);
     close(g.cancel[0]);

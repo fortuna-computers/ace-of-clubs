@@ -1,6 +1,6 @@
 // usenet: the Usenet newsreader (task 17.20c): window, Options and Subscribe dialogs, the
 // groups with unread counts, the thread tree of a group and the article in a ui_view.
-// Posting: 17.20d.
+// Posting (New post, Follow-up) is usenet_compose.c.
 //
 //   usenet
 //
@@ -21,8 +21,10 @@
 #include "mail_conf.h"
 #include "mime.h"
 #include "newsrc.h"
+#include "post.h"
 #include "threads.h"
 #include "ui_view.h"
+#include "usenet_compose.h"
 #include "usenet_conf.h"
 #include "usenet_net.h"
 #include "usenet_options.h"
@@ -65,6 +67,9 @@ static struct {
     bool older;                         // ... and it is for "Load older"
     unsigned ggen, agen;                // counts the groups opened and the articles asked for
     long shown;                         // the article in the view (0: none)
+    char *raw;                          // its text as the server sent it (a follow-up quotes it) ...
+    size_t raw_len;                     // ... and its length
+    bool can_post;                      // the connection's last word: posting is allowed
     int busy;                           // jobs out
 } app;
 
@@ -135,8 +140,8 @@ static void send_menu(void)
         { 1, grp ? 0 : WM_MENU_DISABLED, M_REFRESH, 0, WM_KEY_HID(HID_F5), "Refresh" },
         { 0, 0, 0, 0, 0, "Article" },
         { 1, art ? 0 : WM_MENU_DISABLED, M_UNREAD, WM_MOD_CTRL, 'u', "Mark unread" },
-        { 1, WM_MENU_DISABLED, M_NEW, WM_MOD_CTRL, 'n', "New post" },        // 17.20d
-        { 1, WM_MENU_DISABLED, M_FOLLOWUP, WM_MOD_CTRL, 'r', "Follow-up" },  // 17.20d
+        { 1, grp ? 0 : WM_MENU_DISABLED, M_NEW, WM_MOD_CTRL, 'n', "New post" },
+        { 1, app.raw != NULL ? 0 : WM_MENU_DISABLED, M_FOLLOWUP, WM_MOD_CTRL, 'r', "Follow-up" },
         { 0, 0, 0, 0, 0, "View" },
         { 1, 0, M_THEME, 0, 0, "Theme..." },
     };
@@ -316,6 +321,9 @@ static void view_text(const char *md)
 
 static void clear_article(void)
 {
+    free(app.raw);
+    app.raw = NULL;
+    app.raw_len = 0;
     app.shown = 0;
     app.agen++;
     view_text("");
@@ -377,6 +385,8 @@ static void show_article(size_t i)
         app.shown = 0;
         return;
     }
+    free(app.raw);
+    app.raw = NULL;
     app.busy++;
     send_menu();
 }
@@ -448,10 +458,16 @@ static void on_article_result(net_result_t *r)
         char t[300];
         snprintf(t, sizeof t, "Article %ld: %s", r->num, r->msg);
         say(t);
-        view_text("");
-        app.shown = 0;
+        clear_article();
         send_menu();
         return;
+    }
+    free(app.raw);
+    app.raw = malloc(r->raw_len + 1);
+    if (app.raw != NULL) {
+        memcpy(app.raw, r->raw, r->raw_len);
+        app.raw[r->raw_len] = '\0';
+        app.raw_len = r->raw_len;
     }
     char *md = article_render(r->raw, r->raw_len);
     if (md == NULL) {
@@ -499,11 +515,14 @@ static void on_result(int fd, short revents, void *user)
     while ((r = net_take()) != NULL) {
         if (app.busy > 0)
             app.busy--;
+        if (r->err == 0 && r->kind != NJ_TEST)
+            app.can_post = r->can_post;
         switch (r->kind) {
         case NJ_GROUP: on_group_result(r); break;
         case NJ_ARTICLE: on_article_result(r); break;
         case NJ_COUNTS: on_counts_result(r); break;
         case NJ_LIST: usenet_sub_list_done(r); break;
+        case NJ_POST: ucompose_post_done(r); break;
         case NJ_TEST: usenet_options_test_done(r); break;
         }
         net_result_free(r);
@@ -604,8 +623,83 @@ static void do_refresh(void)
     }
 }
 
+static void compose_busy(void)
+{
+    app.busy++;
+}
+
+// The text of the user's signature file ("" when there is none).
+static void load_signature(char *sig, size_t n)
+{
+    if (usenet_signature_load(sig, n) < 0) {
+        sig[0] = '\0';
+        fprintf(stderr, "usenet: can't read the signature file: %s\n", strerror(errno));
+    }
+}
+
+// What an article needs before it can be written: an e-mail address (the From) and a server that
+// allows posting. false: the status line says what is missing.
+static bool can_write(void)
+{
+    if (app.conf.email[0] == '\0') {
+        say("No e-mail address for the From: Usenet > Options...");
+        return false;
+    }
+    if (!app.can_post) {
+        say("This server does not allow posting.");
+        return false;
+    }
+    return true;
+}
+
+static void do_new_post(void)
+{
+    if (app.cur[0] == '\0' || !can_write())
+        return;
+    char sig[USENET_SIG_MAX];
+    load_signature(sig, sizeof sig);
+    char *body = post_new_text(sig);
+    if (body == NULL) {
+        say("Out of memory.");
+        return;
+    }
+    ucompose_start_t s = { .groups = app.cur, .body = body };
+    ucompose_open(&app.conf, &s);
+    free(body);
+}
+
+static void do_followup(void)
+{
+    if (app.raw == NULL || !can_write())
+        return;
+    size_t hlen;
+    article_split(app.raw, app.raw_len, &hlen);
+    followup_t f;
+    char why[200] = "";
+    if (post_followup(app.raw, hlen, &f, why, sizeof why) < 0) {
+        say(why);
+        return;
+    }
+    char *text = article_text(app.raw, app.raw_len, NULL);
+    char sig[USENET_SIG_MAX];
+    load_signature(sig, sizeof sig);
+    char *quote = text != NULL ? post_quote_text(sig, app.raw, hlen, text) : NULL;
+    if (quote == NULL) {
+        free(text);
+        say("Out of memory.");
+        return;
+    }
+    ucompose_start_t s = { .groups = f.groups, .groups_locked = true, .subject = f.subject, .body = quote,
+                           .references = f.references };
+    ucompose_open(&app.conf, &s);
+    free(text);
+    free(quote);
+}
+
 static void do_quit(void)
 {
+    if (!ucompose_confirm_quit())
+        return;
     save_newsrc();
     ui_quit();
 }
@@ -626,6 +720,8 @@ static void on_menu(ui_widget *w, int event, void *arg, void *user)
     case M_GROUP_READ: do_group_read(); break;
     case M_REFRESH: do_refresh(); break;
     case M_UNREAD: do_unread(); break;
+    case M_NEW: do_new_post(); break;
+    case M_FOLLOWUP: do_followup(); break;
     case M_THEME: {
         ui_text_theme t;
         if (ui_theme_dialog_run(app.win, "usenet", "light", &t) == UI_ID_OK)
@@ -775,6 +871,8 @@ int main(void)
     snprintf(app.newsrc_path, sizeof app.newsrc_path, "%s/.newsrc", home != NULL && home[0] != '\0' ? home : "/sd");
     if (newsrc_load(&app.nr, app.newsrc_path) < 0)
         fprintf(stderr, "usenet: can't read %s: %s\n", app.newsrc_path, strerror(errno));
+    ucompose_init(&(ucompose_hooks_t){ .say = say, .job_submitted = compose_busy });
+    app.can_post = true;                // until a server says otherwise
     send_menu();
     fill_groups();
     if (first_run) {
@@ -790,6 +888,7 @@ int main(void)
     ui_run();
     net_stop();
     clear_group();
+    free(app.raw);
     newsrc_free(&app.nr);
     memset(app.pass, 0, sizeof app.pass);
     ui_exit();

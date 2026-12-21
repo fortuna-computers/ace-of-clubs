@@ -17,6 +17,7 @@ typedef enum {
     NJ_LIST,        // LIST ACTIVE pattern
     NJ_GROUP,       // GROUP, then OVER of the (up to) page articles below `before`
     NJ_ARTICLE,     // the article `num` of `group`
+    NJ_POST,        // POST the article `post` (a whole message, CRLF line ends)
     NJ_TEST,        // open a session with the job's own server and account, log in, quit
 } net_kind_t;
 
@@ -29,6 +30,8 @@ typedef struct {
     int page;               // GROUP
     long num;               // ARTICLE
     char *names;            // COUNTS: group names, one per line. Owned by the queue once net_submit took it
+    char *post;             // POST: the message, malloc'd. Owned by the queue once net_submit took it
+    size_t post_len;
     char host[128];         // TEST: the account to try
     int port;
     char user[128];
@@ -70,7 +73,7 @@ typedef struct {
     net_listed_t *listed;   // LIST (at most NET_LIST_MAX)
     size_t nlisted;
     bool listed_more;       // LIST: the server had more
-    bool can_post;          // the connection's (17.20d)
+    bool can_post;          // the connection's
 } net_result_t;
 
 // Starts the thread. The descriptor that becomes readable when a result waits, or -1 with errno.
@@ -80,7 +83,8 @@ int net_start(void);
 // closes the open connection. Copies its arguments.
 void net_set_account(const char *host, int port, const char *user, const char *pass);
 
-// Queues a job: 0, or -1 with errno (EBUSY: the queue is full; a COUNTS job's names stay the caller's).
+// Queues a job: 0, or -1 with errno (EBUSY: the queue is full; a COUNTS job's names and a POST job's
+// post stay the caller's).
 int net_submit(const net_job_t *j);
 
 // The next finished job (its doorbell byte is read), or NULL.

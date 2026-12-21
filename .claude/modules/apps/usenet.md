@@ -4,7 +4,7 @@ The GUI program `usenet` (`programs/wm/usenet/`, Start menu `[Internet]` "Usenet
 text articles of Usenet newsgroups over NNTP (RFC 3977), on the NNTP client `sdk/mail/nntp.[ch]`
 (the mail library's third client, next to IMAP and SMTP; its Code map lines are in
 `modules/apps/mail.md`). Behavior: `doc/user/apps/gui/usenet.md` (the program),
-`doc/developer/lib-mail.md` (the NNTP functions). Plan: `usenet.md` (17.20a-d).
+`doc/developer/lib-mail.md` (the NNTP functions). Plan (deleted after 17.20d): see git history of `plans/usenet.md`.
 
 ## Code map
 
@@ -18,6 +18,7 @@ text articles of Usenet newsgroups over NNTP (RFC 3977), on the NNTP client `sdk
 - `programs/wm/usenet/usenet_net.[ch]` (17.20c): the network thread after `mail_net.c`: jobs COUNTS (GROUP of each subscribed group), LIST, GROUP (+OVER page), ARTICLE, TEST; one connection, reconnect once on EIO; answers through a pipe.
 - `programs/wm/usenet/usenet_options.[ch]`, `usenet_sub.[ch]` (17.20c): the Options and Subscribe dialogs (results of TEST and LIST are handed to them by `usenet.c`).
 - `programs/wm/usenet/usenet.c` (17.20c): the window (group list, `ui_tree` of threads, `ui_view`), menus, read marks. `rom.cmake` builds it with `mail_conf.c` and `mail_reply.c` of mail.
+- `programs/wm/usenet/usenet_compose.[ch]` (17.20d): the article window (New post, Follow-up): groups (locked for a follow-up), subject, text; builds with `compose_build` (`newsgroups`) and posts with the NJ_POST job of `usenet_net.c`, which the network thread never repeats.
 - `programs/wm/usenet/test/test_newsrc.c`, `test_threads.c`, `test_article.c`, `test_post.c`: host tests (`test/host.mk`).
 
 ## Decisions

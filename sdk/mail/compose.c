@@ -528,7 +528,7 @@ int compose_build(const compose_t *c, mbuf_t *out, char *err, size_t errlen)
     memset(out, 0, sizeof *out);
     compose_addr_t to[32], cc[32];
     int nto = 0, ncc = 0;
-    char *subject = NULL, *irt = NULL, *refs = NULL, *fname = NULL, *mid = NULL;
+    char *subject = NULL, *irt = NULL, *refs = NULL, *fname = NULL, *mid = NULL, *groups = NULL;
     int e = 0;
     if (c->from_addr == NULL || !addr_valid(c->from_addr)) {
         set_err(err, errlen, "bad sender address \"%.100s\"", c->from_addr != NULL ? c->from_addr : "");
@@ -545,7 +545,8 @@ int compose_build(const compose_t *c, mbuf_t *out, char *err, size_t errlen)
         set_err(err, errlen, "bad address in Cc: \"%.100s\"", c->cc != NULL ? c->cc : "");
         return -1;
     }
-    if (nto + ncc == 0 && !c->draft) {
+    bool news = c->newsgroups != NULL && c->newsgroups[0] != '\0';
+    if (nto + ncc == 0 && !c->draft && !news) {
         set_err(err, errlen, "no recipient%s", "");
         errno = EINVAL;
         return -1;
@@ -555,7 +556,8 @@ int compose_build(const compose_t *c, mbuf_t *out, char *err, size_t errlen)
     refs = header_safe(c->references != NULL && c->references[0] != '\0' ? c->references : c->in_reply_to);
     fname = header_safe(c->from_name);
     mid = header_safe(c->message_id);
-    if (subject == NULL || irt == NULL || refs == NULL || fname == NULL || mid == NULL) {
+    groups = header_safe(news ? c->newsgroups : NULL);
+    if (subject == NULL || irt == NULL || refs == NULL || fname == NULL || mid == NULL || groups == NULL) {
         e = ENOMEM;
         goto done;
     }
@@ -571,6 +573,8 @@ int compose_build(const compose_t *c, mbuf_t *out, char *err, size_t errlen)
     if (addf(out, "Date: %s" CRLF, date, "") != 0
         || (mid[0] != '\0' ? addf(out, "Message-ID: %s" CRLF, mid, "") : addf(out, "Message-ID: <%s@ace>" CRLF, id, "")) != 0
         || add(out, "From: ") != 0 || add_mailbox(out, fname, c->from_addr) != 0 || add(out, CRLF) != 0)
+        goto nomem;
+    if (news && addf(out, "Newsgroups: %s" CRLF, groups, "") != 0)
         goto nomem;
     if (nto > 0 && add_addr_header(out, "To", to, (size_t)nto) != 0)
         goto nomem;
@@ -641,6 +645,7 @@ done:
     free(refs);
     free(fname);
     free(mid);
+    free(groups);
     if (e != 0) {
         mbuf_free(out);
         errno = e;

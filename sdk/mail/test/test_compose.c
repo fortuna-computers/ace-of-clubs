@@ -293,6 +293,33 @@ static void test_parts_and_draft(void)
     mbuf_free(&m2);
 }
 
+static void test_newsgroups(void)
+{
+    mbuf_t m;
+    char err[200] = "";
+    compose_t c = { .from_name = "Ann", .from_addr = "ann@example.com", .to = "", .newsgroups = "comp.lang.c,comp.test",
+                    .subject = "Hello", .body = "text\n", .references = "<a@x> <b@x>", .in_reply_to = "<b@x>" };
+    // a post needs no To; the header comes right after From
+    CHECK(compose_build(&c, &m, err, sizeof err) == 0);
+    const char *f = strstr(m.p, "\r\nFrom: "), *n = strstr(m.p, "\r\nNewsgroups: comp.lang.c,comp.test\r\n");
+    CHECK(f != NULL && n != NULL && n > f && strstr(n + 2, "\r\nSubject: Hello\r\n") != NULL);
+    CHECK(strstr(m.p, "\r\nTo:") == NULL && strstr(m.p, "\r\nReferences: <a@x> <b@x>\r\n") != NULL);
+    mbuf_free(&m);
+    // a line break in the value cannot start another header
+    c.newsgroups = "a.b\r\nBcc: x@y.z";
+    CHECK(compose_build(&c, &m, err, sizeof err) == 0 && strstr(m.p, "\r\nBcc:") == NULL);
+    mbuf_free(&m);
+    // empty or NULL newsgroups is a mail message again: it needs a recipient
+    c.newsgroups = "";
+    CHECK(compose_build(&c, &m, err, sizeof err) == -1 && errno == EINVAL);
+    c.newsgroups = NULL;
+    CHECK(compose_build(&c, &m, err, sizeof err) == -1 && errno == EINVAL);
+    // a bad To is still refused
+    c.newsgroups = "a.b";
+    c.to = "not an address";
+    CHECK(compose_build(&c, &m, err, sizeof err) == -1 && errno == EINVAL);
+}
+
 int main(void)
 {
     test_addrs();
@@ -303,6 +330,7 @@ int main(void)
     test_errors();
     test_parts_and_draft();
     test_quote();
+    test_newsgroups();
     printf("test_compose: %d passed, %d failed\n", passed, failed);
     return failed != 0;
 }

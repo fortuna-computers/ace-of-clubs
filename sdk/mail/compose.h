@@ -19,7 +19,9 @@ typedef struct {
 typedef struct {
     const char *from_name;      // display name, UTF-8 (may be NULL or "")
     const char *from_addr;      // "me@example.com"
-    const char *to;             // address list as typed: `a@b, "Name, X" <c@d>`
+    const char *to;             // address list as typed: `a@b, "Name, X" <c@d>`; may be empty with newsgroups
+    const char *newsgroups;     // a Usenet article (17.20d): "comp.lang.c,comp.test", written as a Newsgroups
+                                // header after From; NULL or "": a mail message
     const char *cc;             // same; NULL or ""
     const char *subject;        // UTF-8
     const char *in_reply_to;    // "<id@host>" of the message answered; NULL for a new message

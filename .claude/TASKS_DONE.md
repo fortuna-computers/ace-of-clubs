@@ -494,6 +494,8 @@ What the shell (3) needs from the kernel.
 - [x] 17.20a NNTP client `sdk/mail/nntp.[ch]` (open with MODE READER and AUTHINFO, GROUP, OVER/XOVER, LIST ACTIVE, ARTICLE, POST) in `ACE_MAIL`, port 563 implicit TLS in `mconn_implicit_tls`, host test `test_nntp.c` with a fake server, `doc/developer/lib-mail.md` section; done 2026-12-21.
 - [x] 17.20b The usenet program's pure parts in `programs/wm/usenet/` (`newsrc`, `threads` with the RFC 5322 date parser, `article`, `post`), host tests `test_newsrc`, `test_threads`, `test_article`, `test_post`; done 2026-12-21.
 - [x] 17.20c `programs/wm/usenet/` reading window: `usenet_conf`, `usenet_net` (NNTP thread), `usenet_options`, `usenet_sub` (Subscribe dialog), `usenet.c` (groups with unread counts, thread tree, article view, `.newsrc` marks), `rom.cmake`, Start menu entry, board test `usenet.t`, `doc/user/apps/gui/usenet.md`; done 2026-12-21.
+- [x] 17.20d Posting: `compose_t.newsgroups` in `sdk/mail/compose.[ch]` (test_compose), `programs/wm/usenet/usenet_compose.[ch]` (article window, one at a time), the NJ_POST job in `usenet_net.c` (never repeated), New post and Follow-up in `usenet.c`, docs; done 2026-12-21.
+- [x] 17.20 Usenet newsreader `usenet` (NNTP, text only, read and post), in the `[Internet]` menu: `sdk/mail/nntp.[ch]` and `programs/wm/usenet/` (17.20a-d); done 2026-12-21.
 
 ### 18. Emulators
 

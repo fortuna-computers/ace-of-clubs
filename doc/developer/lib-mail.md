@@ -316,6 +316,7 @@ Builds the text of a message, and does no network I/O (it reads the attachment f
 typedef struct {
     const char *from_name, *from_addr;
     const char *to, *cc;                 // address lists as typed
+    const char *newsgroups;              // a Usenet article: "a.b,c.d"; NULL or "" = mail
     const char *subject, *body;          // UTF-8
     const char *in_reply_to, *references;
     const char *const *attach; size_t nattach;   // files
@@ -357,6 +358,12 @@ parts count together toward `COMPOSE_MAX_ATTACH`.
 replaced by spaces); NULL makes a new `<random@ace>`. A draft saved again keeps its Message-ID: it is
 how a server without `UIDPLUS` lets the app find the old copy to delete. With `draft` set, a
 message with no recipient is built (no `To` or `Cc` header); a bad address is still `EINVAL`.
+
+`newsgroups`, when it is not empty, makes the message a Usenet article: the value is written as a
+`Newsgroups` header right after `From` (control characters replaced by spaces; the names are not
+checked: the caller does that) and `to` may be empty. Everything else is the same, so `references`
+gives the follow-up's `References` header. NULL or empty `newsgroups` is a mail message again, which
+needs a recipient.
 
 The recipients for `smtp_send` come from `compose_parse_addrs`, which parses a list as the user
 types it:

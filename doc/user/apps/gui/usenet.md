@@ -5,7 +5,7 @@
 A newsreader in a window: it reads the text articles of Usenet newsgroups
 over NNTP (RFC 3977), on port 563 (TLS) by default. The Start menu has it
 under Internet > Usenet. Text only: pictures and binary posts (yEnc,
-uuencode) are not shown. Posting is not in this version.
+uuencode) are not shown. It also posts new articles and follow-ups.
 
 ```
 usenet
@@ -30,7 +30,7 @@ to save, or Cancel to leave it for later (Usenet > Options...).
 |---|---|
 | Server | `host` or `host:port` (default port 563, TLS). Any other port is plain text. |
 | User, Password | The login (AUTHINFO). Leave both empty for a server that needs none. |
-| Your name, Your address | The From of your posts (used when posting arrives). |
+| Your name, Your address | The From of your posts. Posting needs the address. |
 | Per load | Articles fetched when a group opens or when you load older ones (10 to 1000, default 200). |
 | Signature | Text for the end of your posts. |
 
@@ -56,8 +56,30 @@ Menus:
 |---|---|
 | Usenet | Options..., Subscribe..., Quit (Ctrl+Q) |
 | Group | Mark group read, Refresh (F5) |
-| Article | Mark unread (Ctrl+U), New post and Follow-up (dimmed until posting arrives) |
+| Article | Mark unread (Ctrl+U), New post (Ctrl+N), Follow-up (Ctrl+R) |
 | View | Theme... |
+
+### Posting
+
+New post opens a window for an article to the open group; Follow-up answers
+the article in the reading pane. The window has the groups (a follow-up's
+cannot be changed), the subject and the text, which starts with your
+signature (after `-- `), and for a follow-up the quoted article. The
+groups are those of the article's `Followup-To` header, else its
+`Newsgroups`; `Followup-To: poster` means the author wants e-mail, which
+this program does not send, so the status line says so and no window opens.
+The article has the references that make it a reply in the thread tree of
+other newsreaders.
+
+Post sends it; the status line of the main window says "Posted to ..." and
+the window closes. When the server refuses (for example 441, with its
+text), a message box shows its words and the window stays open. Close asks
+before discarding what you typed. There is one article window at a time,
+and the reader goes on working under it. A post is never repeated by the
+program: if the connection breaks while posting, the answer is an error and
+you decide whether to post again (the first may have gone through).
+Posting is refused with a line on the status line when the server greeted
+with "posting not allowed" or the address is not set.
 
 ### Subscribing
 

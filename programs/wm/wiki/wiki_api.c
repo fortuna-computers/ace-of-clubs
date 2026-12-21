@@ -483,20 +483,33 @@ static bool decode(char *out, size_t size, const char *src, size_t len, bool und
     return true;
 }
 
-// The namespaces of the English and Portuguese editions (plus Wikipedia's own aliases): a
+static bool in_list(const char *const *list, size_t n, const char *prefix, size_t len)
+{
+    for (size_t i = 0; i < n; i++)
+        if (strlen(list[i]) == len && strncasecmp(list[i], prefix, len) == 0)
+            return true;
+    return false;
+}
+
+// The file namespaces of the English and Portuguese editions: where a picture links to. Their
+// pages (the picture at full size, its author and license) open in the web browser.
+static bool is_file_namespace(const char *prefix, size_t len)
+{
+    static const char *const ns[] = { "File", "Image", "Ficheiro", "Arquivo", "Imagem" };
+    return in_list(ns, sizeof ns / sizeof ns[0], prefix, len);
+}
+
+// The other namespaces of the English and Portuguese editions (plus Wikipedia's own aliases): a
 // title with one of these before its first colon is not an article.
 static bool is_namespace(const char *prefix, size_t len)
 {
     static const char *const ns[] = {
-        "File", "Image", "Ficheiro", "Arquivo", "Imagem", "Category", "Categoria", "Help", "Ajuda",
+        "Category", "Categoria", "Help", "Ajuda",
         "Wikipedia", "Wikipédia", "WP", "Template", "Predefinição", "Special", "Especial", "Portal",
         "Talk", "Discussão", "User", "Usuário", "Utilizador", "Module", "Módulo", "MediaWiki",
         "Draft", "Rascunho", "Book", "Wikt", "Commons",
     };
-    for (size_t i = 0; i < sizeof ns / sizeof ns[0]; i++)
-        if (strlen(ns[i]) == len && strncasecmp(ns[i], prefix, len) == 0)
-            return true;
-    return false;
+    return in_list(ns, sizeof ns / sizeof ns[0], prefix, len);
 }
 
 wiki_link_kind wiki_classify_link(const char *href, char *title, size_t title_size,
@@ -530,10 +543,14 @@ wiki_link_kind wiki_classify_link(const char *href, char *title, size_t title_si
     // A colon with a namespace before it (and no slash earlier) is not an article.
     const char *colon = strchr(title, ':');
     const char *slash = strchr(title, '/');
-    if (colon != NULL && (slash == NULL || slash > colon) && is_namespace(title, (size_t)(colon - title))) {
-        title[0] = '\0';
-        anchor[0] = '\0';
-        return WIKI_LINK_SKIP;
+    if (colon != NULL && (slash == NULL || slash > colon)) {
+        size_t plen = (size_t)(colon - title);
+        bool file = is_file_namespace(title, plen);
+        if (file || is_namespace(title, plen)) {
+            title[0] = '\0';
+            anchor[0] = '\0';
+            return file ? WIKI_LINK_EXTERNAL : WIKI_LINK_SKIP;
+        }
     }
     return WIKI_LINK_ARTICLE;
 }

@@ -43,8 +43,9 @@ config set wiki lang pt
 - **Contents** (left): the article's headings, indented by level; a click scrolls to one.
   View > Contents Pane hides it; View > Images turns pictures off or on; View > Theme... sets the colors, font, margin and spacing of the article ([text themes](../../text-themes.md)); the bar between the panes moves.
 - **Article** (right): links open another article in the same window; `#section` links scroll;
-  red links and pages outside the articles (File:, Category:, Special:, ...) say "Not followed" on
-  the status line; any other link opens in the web browser
+  a picture's link (its File: page, with the picture at full size, author and license) opens in
+  the web browser; red links and the other pages outside the articles (Category:, Special:, ...)
+  say "Not followed" on the status line; any other link opens in the web browser
   when `/sys/wm/web` exists, else the status line says no browser is installed.
 - **Back and Forward**: the buttons, Alt+Left / Alt+Right, Backspace (outside the search box). An
   article comes back where you left it. A new article after Back drops the forward part.

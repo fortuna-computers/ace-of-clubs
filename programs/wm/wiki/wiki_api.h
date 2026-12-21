@@ -74,8 +74,8 @@ int wiki_read_random(const char *json, size_t len, char *title, size_t title_siz
 typedef enum {
     WIKI_LINK_ANCHOR,     // "#x": scroll (anchor)
     WIKI_LINK_ARTICLE,    // open title (and anchor) in the current language
-    WIKI_LINK_SKIP,       // a red link or a page outside the articles: not followed
-    WIKI_LINK_EXTERNAL,   // anything else: the web browser
+    WIKI_LINK_SKIP,       // a red link or a page outside the articles (but files): not followed
+    WIKI_LINK_EXTERNAL,   // a file page (what a picture links to) or anything else: the web browser
 } wiki_link_kind;
 
 // What href means. title and anchor (percent-decoded, `_` as space in the title) are set for

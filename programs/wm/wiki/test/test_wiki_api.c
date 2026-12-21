@@ -151,8 +151,10 @@ static void test_links(void)
           && strcmp(a, "History") == 0);
     CHECK(classify("/wiki/S%C3%A3o_Paulo", t, a) == WIKI_LINK_ARTICLE && strcmp(t, "São Paulo") == 0);
     CHECK(classify("/wiki/Star_Wars:_A_New_Hope", t, a) == WIKI_LINK_ARTICLE);    // not a namespace
-    CHECK(classify("/wiki/File:Mars.jpg", t, a) == WIKI_LINK_SKIP && t[0] == '\0');
-    CHECK(classify("/wiki/Ficheiro:Mars.jpg", t, a) == WIKI_LINK_SKIP);
+    CHECK(classify("/wiki/File:Mars.jpg", t, a) == WIKI_LINK_EXTERNAL && t[0] == '\0');
+    CHECK(classify("./File:Mars.jpg", t, a) == WIKI_LINK_EXTERNAL && t[0] == '\0' && a[0] == '\0');
+    CHECK(classify("./Ficheiro:Mars.jpg", t, a) == WIKI_LINK_EXTERNAL);
+    CHECK(classify("/wiki/Image:Mars.jpg", t, a) == WIKI_LINK_EXTERNAL);
     CHECK(classify("/wiki/Category:Chocolate", t, a) == WIKI_LINK_SKIP);
     CHECK(classify("/wiki/Categoria:Chocolate", t, a) == WIKI_LINK_SKIP);
     CHECK(classify("/wiki/Special:Random", t, a) == WIKI_LINK_SKIP);

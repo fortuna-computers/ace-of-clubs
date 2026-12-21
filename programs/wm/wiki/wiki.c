@@ -1442,6 +1442,8 @@ static void on_link(ui_widget *w, int event, void *arg, void *user)
             snprintf(url, sizeof url, "https:%s", href);
         else if (href[0] == '/')
             snprintf(url, sizeof url, "https://%s.wikipedia.org%s", app.tab->lang, href);
+        else if (href[0] == '.' && href[1] == '/')   // a file page, relative to /wiki/
+            snprintf(url, sizeof url, "https://%s.wikipedia.org/wiki/%s", app.tab->lang, href + 2);
         else
             snprintf(url, sizeof url, "%s", href);
         open_in_browser(url);

@@ -22,4 +22,4 @@ Tells whether the terminal on `fd` is the one on the screen. In Lua, `fd` defaul
 
 ### Return value
 
-1, always today: while kshell has the screen nothing else runs (the call is kept for ABI v1). -1 with `EBADF` or `ENOTTY`.
+Always 1: while kshell has the screen nothing else runs (the call is kept for ABI v1). -1 with `EBADF` or `ENOTTY`.

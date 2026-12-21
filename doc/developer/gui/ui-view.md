@@ -172,7 +172,7 @@ typedef struct {
 ```
 
 - `ui_view_new` makes a view at `x`, `y` in `parent`, `w` x `h` pixels (0: a default
-  size, 60 x 20 cells). `flags` must be 0 for now. `NULL` and `errno` on failure
+  size, 60 x 20 cells). `flags` must be 0 (`EINVAL` otherwise). `NULL` and `errno` on failure
   (logged).
 - `ui_view_set_theme` draws the view with a [text theme](ui-theme.md): `bg` behind the text, `fg`
   for plain text and code, `link` for links, `heading` for headings (H1 to H6), `dim` for alt

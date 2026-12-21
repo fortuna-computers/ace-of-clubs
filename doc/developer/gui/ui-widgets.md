@@ -285,7 +285,7 @@ selection color around a row, apart from the selection; `-1`, `ui_list_clear`
 and removing that row clear it (`EINVAL` for a row out of range or a widget that
 isn't a list box). Both are for drag and drop: see
 [Drag and drop](ui.md#drag-and-drop). With a `UI_DRAG_BEGIN` callback, a plain
-press on a selected row no longer selects it at once: it waits for the release
+press on a selected row does not select it at once: it waits for the release
 (then the row alone is selected) or for the drag.
 
 **Icons.** `ui_list_set_icon_size` sets one size for every row (both 0 for no

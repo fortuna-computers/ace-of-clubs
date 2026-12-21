@@ -453,7 +453,7 @@ void *ui_widget_user(ui_widget *w);
   so callbacks never see a freed widget; calls on it meanwhile give `EINVAL`. On
   a window it closes the window.
 - `ui_widget_move` moves and resizes (a window cannot). The size becomes
-  explicit: the widget is no longer auto-sized. A width or height of 0 in a
+  explicit: the widget stops being auto-sized. A width or height of 0 in a
   constructor means "fit the text".
 - Disabled widgets (themselves or through a parent) get no input and draw
   greyed. Hidden ones are not drawn.

@@ -378,6 +378,78 @@ static void test_load_resized_meanwhile(void)
     ui_exit();
 }
 
+// ---- Relayouts on the worker thread (18.16.5b) ----
+
+// The scroll limit of the page: how tall it is laid out now.
+static int page_end(ui_widget *m)
+{
+    ui_view_set_scroll(m, 1000000);
+    int end = ui_view_scroll(m);
+    ui_view_set_scroll(m, 0);
+    return end;
+}
+
+static void drain(int rounds)
+{
+    for (int i = 0; i < rounds; i++) {
+        assert(ui_dispatch() == 0);
+        usleep(1000);
+    }
+}
+
+// Resizes in a row end with the layout of the last size; the old layout shows until it arrives.
+static void test_relayout_async_resize(void)
+{
+    char *text = paragraphs(40, "aaaa bbbb cccc dddd");
+    ui_window *win;
+    ui_widget *ref = setup(&win, 200, 100);
+    ui_widget_move(ref, 0, 0, 100, 100);
+    set(ref, text);
+    int want = page_end(ref);       // the reference: laid out in the caller
+    ui_exit();
+
+    ui__view_async_min = 0;
+    ui_widget *m = setup(&win, 200, 100);
+    set(m, text);
+    int wide = page_end(m);
+    ui_widget_move(m, 0, 0, 100, 100);
+    ui_widget_move(m, 0, 0, 150, 100);
+    ui_widget_move(m, 0, 0, 100, 100);
+    assert(page_end(m) == wide);    // not arrived yet: the old layout
+    int end = wide;
+    for (int i = 0; i < 5000 && end == wide; i++) {
+        drain(1);
+        end = page_end(m);
+    }
+    drain(50);                      // the answers of the earlier asks are dropped
+    assert(want > wide && page_end(m) == want);
+    ui__view_async_min = 32 * 1024;
+    free(text);
+    ui_exit();
+}
+
+// A new page or the view's death while a relayout runs: no crash, no leak.
+static void test_relayout_async_then_replace_and_destroy(void)
+{
+    char *text = paragraphs(2000, "aaaa bbbb cccc dddd");
+    ui__view_async_min = 0;
+    ui_window *win;
+    ui_widget *m = setup(&win, 200, 100);
+    set(m, text);
+    ui_widget_move(m, 0, 0, 100, 100);       // a relayout is asked
+    set(m, "# New\n");                       // waits for it, then replaces the document
+    assert(ui_view_heading_count(m) == 1);
+    drain(100);
+    assert(ui_view_heading_count(m) == 1);
+    set(m, text);
+    ui_widget_move(m, 0, 0, 200, 100);
+    ui_widget_destroy(m);                    // waits for the worker too
+    drain(100);
+    ui__view_async_min = 32 * 1024;
+    free(text);
+    ui_exit();
+}
+
 static void test_styles(void)
 {
     ui_window *win;
@@ -1711,6 +1783,8 @@ int main(void)
     test_load_then_destroy();
     test_load_failure_keeps_page();
     test_load_resized_meanwhile();
+    test_relayout_async_resize();
+    test_relayout_async_then_replace_and_destroy();
     test_styles();
     test_paint_skips_far_fragments();
     test_scroll();

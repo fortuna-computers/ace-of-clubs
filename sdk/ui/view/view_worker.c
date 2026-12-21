@@ -23,6 +23,8 @@ static pthread_mutex_t lock = PTHREAD_MUTEX_INITIALIZER;
 static pthread_cond_t wake = PTHREAD_COND_INITIALIZER;
 static ui_view_job *in_head, *in_tail;     // asked, not taken yet
 static ui_view_job *out_head, *out_tail;   // answered, not delivered yet
+static ui_view_job *running;               // the job the worker holds now (under lock)
+static pthread_cond_t idle = PTHREAD_COND_INITIALIZER;   // signalled when running ends
 static bool started;
 static int pipe_fd[2] = { -1, -1 };        // the worker writes a byte per finished job
 static int watch = -1;                     // the pipe's ui_watch_fd id; -1: none
@@ -34,6 +36,7 @@ void ui__view_job_free(ui_view_job *j)
         return;
     free(j->text);
     free(j->charset);
+    free(j->isz);
     ui__view_layout_free(&j->layout);
     ui__view_free(&j->doc);
     free(j);
@@ -42,6 +45,10 @@ void ui__view_job_free(ui_view_job *j)
 static void run(ui_view_job *j)
 {
     bool known = true;
+    if (j->relayout) {
+        j->err = ui__view_lay_out(&j->lay, j->src, j->isz, &j->layout, &j->bar);
+        return;
+    }
     j->err = j->html ? ui__view_parse_html(&j->doc, j->text, j->len, j->charset, &known)
                      : ui__view_parse_markdown(&j->doc, j->text, j->len);
     j->known = known;
@@ -67,11 +74,14 @@ static void *worker(void *arg)
         if (in_head == NULL)
             in_tail = NULL;
         j->next = NULL;
+        running = j;
         pthread_mutex_unlock(&lock);
 
         run(j);
 
         pthread_mutex_lock(&lock);
+        running = NULL;
+        pthread_cond_broadcast(&idle);
         if (out_tail != NULL)
             out_tail->next = j;
         else
@@ -157,7 +167,8 @@ int ui__view_worker_submit(ui_view_job *j)
     ui_view_job **pp = &in_head, *prev = NULL;
     while (*pp != NULL) {
         ui_view_job *q = *pp;
-        if (q->view == j->view) {
+        // A new page replaces everything queued for the view; a relayout only an older relayout.
+        if (q->view == j->view && (!j->relayout || q->relayout)) {
             *pp = q->next;
             if (in_tail == q)
                 in_tail = prev;
@@ -178,4 +189,33 @@ int ui__view_worker_submit(ui_view_job *j)
     pthread_cond_signal(&wake);
     pthread_mutex_unlock(&lock);
     return 0;
+}
+
+void ui__view_worker_cancel_relayouts(uint32_t view)
+{
+    if (!started)
+        return;
+    pthread_mutex_lock(&lock);
+    ui_view_job **pp = &in_head, *prev = NULL;
+    while (*pp != NULL) {
+        ui_view_job *q = *pp;
+        if (q->view == view && q->relayout) {
+            *pp = q->next;
+            if (in_tail == q)
+                in_tail = prev;
+            pending--;
+            ui__view_job_free(q);
+        } else {
+            prev = q;
+            pp = &q->next;
+        }
+    }
+    // Bounded by one layout (about a second for the biggest page measured).
+    while (running != NULL && running->view == view && running->relayout)
+        pthread_cond_wait(&idle, &lock);
+    pthread_mutex_unlock(&lock);
+    if (pending == 0 && watch >= 0) {
+        ui_unwatch_fd(watch);
+        watch = -1;
+    }
 }

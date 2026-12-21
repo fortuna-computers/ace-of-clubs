@@ -16,6 +16,12 @@
 typedef struct ui_view_job {
     struct ui_view_job *next;
     // The request (filled by the caller).
+    bool relayout;              // 18.16.5b: lay out src again (no parsing); else a page to make
+    const ui_view_model *src;   // relayout: the view's document; the view keeps it unchanged until
+                                // ui__view_worker_cancel_relayouts returns (install, destroy)
+    ui_view_isize *isz;         // relayout: a copy of the picture sizes (src->nimgs)
+    uint32_t dgen, ver;         // relayout: the view's document generation and request number
+    bool keep_offset;           // relayout: keep the scroll offset inside the top block
     uint32_t view;              // the view's id, not its pointer: the view may be gone on arrival
     uint32_t gen;               // the view's generation when asked; an older one is dropped
     bool html;                  // else Markdown
@@ -35,6 +41,10 @@ typedef struct ui_view_job {
 // (a running one finishes and is dropped on arrival). 0, or -1 and errno: EAGAIN when the
 // thread, the pipe or the watch cannot be made.
 int ui__view_worker_submit(ui_view_job *j);
+
+// Drops the queued relayout jobs of a view and waits for a running one: afterwards the worker
+// does not read the view's document, so the UI thread may free or replace it. UI thread only.
+void ui__view_worker_cancel_relayouts(uint32_t view);
 
 // Frees a job and what it holds (the answer too).
 void ui__view_job_free(ui_view_job *j);

@@ -138,6 +138,10 @@ int ui__view_add_anchor(ui_view_model *d, const char *name, int block, uint32_t 
 void ui__view_free(ui_view_model *d);
 
 // The allocator view_markdown.c uses; tests replace it to make allocations fail.
+// Pages whose text is at least this many bytes are laid out again on the worker thread
+// (18.16.5b); smaller ones in the caller, which is quicker than the hand-over. Tests set it.
+extern size_t ui__view_async_min;
+
 extern void *(*ui__view_realloc)(void *p, size_t n);
 
 // ---- the layout (view_layout.c) ----

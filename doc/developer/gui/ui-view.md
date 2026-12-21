@@ -202,6 +202,12 @@ typedef struct {
   it); so does destroying the view. While a page is made, the old page, the copy of
   the text and the new page are in memory together: a page near the process's memory
   limit still needs `ui_view_set_html`.
+- A page of 32 KB of text or more is also laid out again on the worker thread when
+  a picture arrives (`ui_view_set_image`), the view is resized, or its font or
+  theme changes. Until the new layout arrives (a few hundred ms for the biggest
+  pages) the view shows the old one, clipped to the new size; the scroll position
+  is kept by text offset, and a burst of requests ends with one layout for the
+  last state. No event is sent. Smaller pages are laid out at once, in the call.
 - `ui_view_title` is the page's `<title>` with its whitespace collapsed; `""`
   without one and for Markdown. Valid until the next page. `ui_view_charset_known`
   is false when the last HTML page named a charset that could not be decoded.

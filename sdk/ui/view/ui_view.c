@@ -79,6 +79,8 @@ struct md {
     int spacing;              // extra px under every line (the theme's spacing)
     uint32_t id;              // names the view to the worker (18.16.5a); 0: never asked to load
     uint32_t gen;             // bumped by every new page; an answer for an older one is dropped
+    uint32_t dgen;            // bumped when the document is replaced (install_laid): 18.16.5b
+    uint32_t lver;            // bumped by every relayout request; only the last one's answer counts
 };
 
 
@@ -87,6 +89,10 @@ static int edit_cmd(ui_widget *w, md *m, ui_edit_cmd cmd);
 static void request_images(ui_widget *w, md *m);
 static md *md_of(ui_widget *w, const char *fn);
 static void forget_view(md *m);
+static int register_view(ui_widget *w, md *m);
+static bool relayout_async(ui_widget *w, md *m, bool keep_offset);
+
+size_t ui__view_async_min = 32 * 1024;
 
 // ---- Geometry ------------------------------------------------------------------------
 
@@ -271,22 +277,12 @@ static int top_block(const md *m)
 // Lay the page out again for the current size and font, keeping the first
 // visible block at the top (keep_offset: also how far into it the view was,
 // for a picture that arrived: the text doesn't wrap anew).
-static void relayout_at(ui_widget *w, md *m, bool keep_offset)
+// Shows the laid-out page l (taken over) for the current document, keeping the first visible
+// block at the top (see relayout_at).
+static void apply_layout(ui_widget *w, md *m, ui_view_layout l, bool bar, bool keep_offset)
 {
-    if (m->font != w->font)
-        ui__forms_set_font(&m->forms, w->font);
-    m->font = w->font;
-    if (!m->has_text)
-        return;
     int block = top_block(m);
     int offset = block >= 0 && keep_offset ? m->scroll - m->lay.block_y[block] : 0;
-    ui_view_layout l = { 0 };
-    bool bar;
-    int err = lay_out(w, m, &m->doc, m->isz, &l, &bar);
-    if (err != 0) {
-        ui__fail("ui_view", err, "laying the page out: %s", strerror(err));
-        return;
-    }
     ui__view_layout_free(&m->lay);
     m->lay = l;
     m->bar_shown = bar;
@@ -298,6 +294,26 @@ static void relayout_at(ui_widget *w, md *m, bool keep_offset)
         m->scroll = max_scroll(w, m);
     place_bar(w, m);
     ui_widget_invalidate(w);
+}
+
+static void relayout_at(ui_widget *w, md *m, bool keep_offset)
+{
+    if (m->font != w->font)
+        ui__forms_set_font(&m->forms, w->font);
+    m->font = w->font;
+    if (!m->has_text)
+        return;
+    m->lver++;                   // an answer of an earlier request is out of date
+    if (relayout_async(w, m, keep_offset))
+        return;
+    ui_view_layout l = { 0 };
+    bool bar;
+    int err = lay_out(w, m, &m->doc, m->isz, &l, &bar);
+    if (err != 0) {
+        ui__fail("ui_view", err, "laying the page out: %s", strerror(err));
+        return;
+    }
+    apply_layout(w, m, l, bar, keep_offset);
 }
 
 static void relayout(ui_widget *w, md *m)
@@ -1156,6 +1172,8 @@ static int md_proc(ui_widget *w, int msg, void *arg)
     md *m = ui_widget_data(w);
     switch (msg) {
     case UI_MSG_DESTROY:
+        if (m->id != 0)
+            ui__view_worker_cancel_relayouts(m->id);   // before the document goes
         forget_view(m);
         autoscroll_stop(m);
         ui__forms_free(&m->forms);   // the widgets die with this one
@@ -1329,6 +1347,10 @@ static int install_laid(ui_widget *w, md *m, ui_view_model d, ui_view_layout l, 
         for (int k = 0; k < i; k++)
             if (lead[k] == k && strcmp(d.imgs[k].src, d.imgs[i].src) == 0) { lead[i] = k; break; }
     }
+    // The worker may be laying the old document out: wait for it before it is freed.
+    m->lver++;
+    if (m->id != 0)
+        ui__view_worker_cancel_relayouts(m->id);
     free_pics(m);
     ui__forms_clear(&m->forms);   // its widgets name fields of the old document
     ui__view_layout_free(&m->lay);
@@ -1347,6 +1369,7 @@ static int install_laid(ui_widget *w, md *m, ui_view_model d, ui_view_layout l, 
     m->has_text = true;
     m->bar_shown = bar;
     m->gen++;                     // a page asked for before this one is out of date
+    m->dgen++;
     clamp_hx(m);
     m->scroll = 0;
     m->font = w->font;
@@ -1426,8 +1449,60 @@ static int register_view(ui_widget *w, md *m)
     return 0;
 }
 
+// A relayout asked with relayout_async came back.
+static void relayouted(ui_view_job *j)
+{
+    md *m = loader_md(j->view);
+    if (m == NULL || j->dgen != m->dgen || j->ver != m->lver) {   // gone, a new page, or a newer ask
+        ui__view_job_free(j);
+        return;
+    }
+    ui_widget *w = widget_of_md(m);
+    if (j->err != 0) {
+        ui__fail("ui_view", j->err, "laying the page out: %s", strerror(j->err));
+    } else {
+        ui_view_layout l = j->layout;
+        bool bar = j->bar;
+        j->layout = (ui_view_layout){ 0 };
+        apply_layout(w, m, l, bar, j->keep_offset);
+        request_images(w, m);
+    }
+    ui__view_job_free(j);
+}
+
+// Asks the worker for a relayout of a big page; the old layout stays shown until it arrives.
+// False: do it here (a small page, or no worker).
+static bool relayout_async(ui_widget *w, md *m, bool keep_offset)
+{
+    if (m->doc.text_len < ui__view_async_min || register_view(w, m) != 0)
+        return false;
+    ui_view_job *j = calloc(1, sizeof *j);
+    if (j != NULL)
+        j->isz = calloc((size_t)m->doc.nimgs + 1, sizeof *j->isz);
+    if (j == NULL || j->isz == NULL || !lay_params(w, m, &j->lay)) {
+        ui__view_job_free(j);
+        return false;
+    }
+    memcpy(j->isz, m->isz, (size_t)m->doc.nimgs * sizeof *j->isz);
+    j->relayout = true;
+    j->src = &m->doc;
+    j->view = m->id;
+    j->dgen = m->dgen;
+    j->ver = m->lver;
+    j->keep_offset = keep_offset;
+    if (ui__view_worker_submit(j) < 0) {
+        ui__view_job_free(j);
+        return false;
+    }
+    return true;
+}
+
 void ui__view_loaded(ui_view_job *j)
 {
+    if (j->relayout) {
+        relayouted(j);
+        return;
+    }
     md *m = loader_md(j->view);
     if (m == NULL || j->gen != m->gen) {      // the view is gone, or a newer page was set
         ui__view_job_free(j);

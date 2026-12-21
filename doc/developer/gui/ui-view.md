@@ -140,6 +140,8 @@ ui_widget *ui_view_new(ui_widget *parent, int x, int y, int w, int h, unsigned f
 int ui_view_set_theme(ui_widget *w, const ui_text_theme *t);
 int ui_view_set_markdown(ui_widget *w, const char *md, size_t len);
 int ui_view_set_html(ui_widget *w, const char *html, size_t len, const char *charset);
+int ui_view_load_markdown(ui_widget *w, const char *md, size_t len);
+int ui_view_load_html(ui_widget *w, const char *html, size_t len, const char *charset);
 const char *ui_view_title(ui_widget *w);
 bool ui_view_charset_known(ui_widget *w);
 int ui_view_heading_count(ui_widget *w);
@@ -188,6 +190,18 @@ typedef struct {
   reads a `<meta>` charset in the first 1024 bytes, else UTF-8; a name it cannot
   decode reads as UTF-8. 0, or -1 with `errno` (`EINVAL`, `ENOMEM`); the old page
   stays when it fails.
+- `ui_view_load_markdown` and `ui_view_load_html` do the same on a worker thread, for
+  a page that may be big: parsing and laying out 500 KB takes about 2.4 s on the
+  board, and the window manager takes a program that does not answer for 2 s as
+  hung. The call copies the text and returns at once (0, or -1 with `errno`:
+  `EINVAL`, `ENOMEM`, `EAGAIN` when the thread cannot start); the page appears
+  later, from the main loop (`ui_run` or `ui_dispatch`), and the view sends
+  `UI_LOADED`. Until then the old page stays shown, and the title, headings,
+  anchors and links are the old page's: read them in `UI_LOADED`. Asking again, or
+  calling `ui_view_set_*`, before the answer drops the earlier page (no event for
+  it); so does destroying the view. While a page is made, the old page, the copy of
+  the text and the new page are in memory together: a page near the process's memory
+  limit still needs `ui_view_set_html`.
 - `ui_view_title` is the page's `<title>` with its whitespace collapsed; `""`
   without one and for Markdown. Valid until the next page. `ui_view_charset_known`
   is false when the last HTML page named a charset that could not be decoded.
@@ -294,6 +308,7 @@ out again and the block that was at the top stays there.
 |---|---|
 | `UI_LINK` | a link was followed (`const ui_view_link *`: `target` as written, `mods`, `button`; valid during the callback) |
 | `UI_IMAGE` | an image is wanted (`const ui_view_image_req *`): answer with `ui_view_set_image` or `ui_view_image_failed` |
+| `UI_LOADED` | a page asked with `ui_view_load_*` is shown, or failed (`int *`: 0 or the `errno`, such as `ENOMEM`; the old page stays on an error) |
 | `UI_FORM` | an HTML form was submitted (`const ui_view_submit *`, valid during the callback): the program sends it |
 
 ## Example

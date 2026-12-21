@@ -508,7 +508,7 @@ pair. `ui_emit` is for widget procs: it calls the program's callback, if any.
 
 The calls a program makes never emit `UI_CHANGED`; a tree's `ui_tree_expand` and
 `ui_tree_show` emit `UI_EXPAND` for a node they open that has no children yet. The terminal widget's events
-are in [ui_term.h](ui-term.md); the document view's `UI_LINK`, `UI_IMAGE` and `UI_FORM` are in
+are in [ui_term.h](ui-term.md); the document view's `UI_LINK`, `UI_IMAGE`, `UI_FORM` and `UI_LOADED` are in
 [ui_view.h](ui-view.md).
 
 ## Custom widgets

@@ -111,6 +111,18 @@ int ui_view_set_markdown(ui_widget *w, const char *md, size_t len);
 // ENOMEM; the old page stays). Clears the selection.
 int ui_view_set_html(ui_widget *w, const char *html, size_t len, const char *charset);
 
+// The same two, made away from the UI thread (18.16.5a): for a page that may be big, since
+// parsing and laying out 500 KB takes seconds on the board and the window manager takes a
+// program that does not answer for 2 s as hung. They copy the text and return at once, 0 or -1
+// and errno (EINVAL, ENOMEM, EAGAIN: no thread); the page appears later, from the main loop,
+// and then the view sends UI_LOADED (arg: int *, 0 or the errno of the failure; the old page
+// stays on an error). Until then the old page is shown and the title, headings, anchors and
+// links are the old page's: read them in UI_LOADED. Asking again, or ui_view_set_*, before
+// the answer drops the earlier page (no UI_LOADED for it); destroying the view drops it too.
+// The program must run the main loop (ui_run or ui_dispatch).
+int ui_view_load_markdown(ui_widget *w, const char *md, size_t len);
+int ui_view_load_html(ui_widget *w, const char *html, size_t len, const char *charset);
+
 // The page's <title> ("" without one, and for Markdown); valid until the next page is set.
 const char *ui_view_title(ui_widget *w);
 

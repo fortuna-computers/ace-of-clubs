@@ -951,3 +951,31 @@ int ui__view_hit_at(const ui_view_layout *l, int x, int y)
     }
     return -1;
 }
+
+// Of the built-in fonts only fortuna (0) and tiny5 (4) have the small bullets and squares; the
+// others have the plain bullet.
+static bool slot_has_glyph(uint32_t cp, void *ctx)
+{
+    int slot = (int)(intptr_t)ctx;
+    if (cp == 0x2022)
+        return true;
+    return (cp == 0x25E6 || cp == 0x25AA) && (slot == 0 || slot == 4);
+}
+
+int ui__view_lay_out(const ui_view_lay_params *p, const ui_view_model *d, const ui_view_isize *isz,
+                     ui_view_layout *l, bool *bar)
+{
+    void *ctx = (void *)(intptr_t)p->font;
+    for (int pass = 0; pass < 2; pass++) {
+        int err = ui__view_layout_ex(l, d, isz, pass == 1 ? p->width_bar : p->width, p->cw, p->ch,
+                                     p->pad, p->spacing, slot_has_glyph, ctx);
+        if (err != 0)
+            return err;
+        *bar = pass == 1;
+        if (l->height <= p->height)
+            return 0;
+        if (pass == 0)
+            ui__view_layout_free(l);
+    }
+    return 0;
+}

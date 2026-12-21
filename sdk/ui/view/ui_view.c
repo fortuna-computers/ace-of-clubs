@@ -10,6 +10,7 @@
 #include "view_form.h"
 #include "view_internal.h"
 #include "view_theme.h"
+#include "view_worker.h"
 #include "ui_internal.h"
 #include "ui_utf8.h"
 #include "ui_hid.h"
@@ -76,6 +77,8 @@ struct md {
     ui_text_theme th;
     int pad_extra;            // the theme's margin minus MARGIN (0 by default: zero-initialized)
     int spacing;              // extra px under every line (the theme's spacing)
+    uint32_t id;              // names the view to the worker (18.16.5a); 0: never asked to load
+    uint32_t gen;             // bumped by every new page; an answer for an older one is dropped
 };
 
 
@@ -83,6 +86,7 @@ static int md_proc(ui_widget *w, int msg, void *arg);
 static int edit_cmd(ui_widget *w, md *m, ui_edit_cmd cmd);
 static void request_images(ui_widget *w, md *m);
 static md *md_of(ui_widget *w, const char *fn);
+static void forget_view(md *m);
 
 // ---- Geometry ------------------------------------------------------------------------
 
@@ -201,38 +205,24 @@ static void set_hx(ui_widget *w, md *m, int wi, int x)
 
 // ---- Layout --------------------------------------------------------------------------
 
-static bool has_glyph(uint32_t cp, void *ctx)
+// What the page is laid out for now: the widget's size and font, the view's padding.
+static bool lay_params(ui_widget *w, const md *m, ui_view_lay_params *p)
 {
-    // Of the built-in fonts only fortuna (0) and tiny5 (4) have the small
-    // bullets and squares; the others have the plain bullet.
-    int slot = (int)(intptr_t)ctx;
-    if (cp == 0x2022)
-        return true;
-    return (cp == 0x25E6 || cp == 0x25AA) && (slot == 0 || slot == 4);
+    int cw, ch;
+    if (!ui__font_cell(w->font, &cw, &ch))
+        return false;
+    *p = (ui_view_lay_params){ view_w(w, false), view_w(w, true), view_h(w), cw, ch, padv(m),
+                               m->spacing, w->font };
+    return true;
 }
 
 static int lay_out(ui_widget *w, const md *m, const ui_view_model *d, const ui_view_isize *isz,
                    ui_view_layout *l, bool *bar)
 {
-    int cw, ch;
-    if (!ui__font_cell(w->font, &cw, &ch))
+    ui_view_lay_params p;
+    if (!lay_params(w, m, &p))
         return EINVAL;
-    void *ctx = (void *)(intptr_t)w->font;
-    // Without the bar first; if the page is taller than the view, again with it
-    // (narrower text is never shorter, so the bar stays).
-    for (int pass = 0; pass < 2; pass++) {
-        int err = ui__view_layout_ex(l, d, isz, view_w(w, pass == 1), cw, ch, padv(m), m->spacing,
-                                     has_glyph, ctx);
-        if (err != 0)
-            return err;
-        *bar = pass == 1;
-        if (l->height <= view_h(w))
-            return 0;
-        if (pass == 0) {
-            ui__view_layout_free(l);
-        }
-    }
-    return 0;
+    return ui__view_lay_out(&p, d, isz, l, bar);
 }
 
 static void place_bar(ui_widget *w, md *m)
@@ -1166,6 +1156,7 @@ static int md_proc(ui_widget *w, int msg, void *arg)
     md *m = ui_widget_data(w);
     switch (msg) {
     case UI_MSG_DESTROY:
+        forget_view(m);
         autoscroll_stop(m);
         ui__forms_free(&m->forms);   // the widgets die with this one
         free_pics(m);
@@ -1313,18 +1304,16 @@ static md *md_of(ui_widget *w, const char *fn)
     return ui_widget_data(w);
 }
 
-// Shows the parsed document d (taken over; freed on an error) in w.
-static int install(ui_widget *w, md *m, ui_view_model d, const char *who)
+// Shows the parsed document d with its layout l (both taken over; freed on an error) in w.
+static int install_laid(ui_widget *w, md *m, ui_view_model d, ui_view_layout l, bool bar,
+                        const char *who)
 {
-    int err;
-    ui_view_layout l = { 0 };
-    bool bar;
-    err = lay_out(w, m, &d, NULL, &l, &bar);
+    int err = 0;
     md_pic *pics = calloc((size_t)d.nimgs + 1, sizeof *pics);
     ui_view_isize *isz = calloc((size_t)d.nimgs + 1, sizeof *isz);
     int *hx = calloc(2 * ((size_t)d.nblocks + 1), sizeof *hx);
     int *lead = calloc((size_t)d.nimgs + 1, sizeof *lead);
-    if (err == 0 && (pics == NULL || isz == NULL || hx == NULL || lead == NULL))
+    if (pics == NULL || isz == NULL || hx == NULL || lead == NULL)
         err = ENOMEM;
     if (err != 0) {
         free(hx);
@@ -1357,6 +1346,7 @@ static int install(ui_widget *w, md *m, ui_view_model d, const char *who)
     m->lay = l;
     m->has_text = true;
     m->bar_shown = bar;
+    m->gen++;                     // a page asked for before this one is out of date
     clamp_hx(m);
     m->scroll = 0;
     m->font = w->font;
@@ -1368,6 +1358,149 @@ static int install(ui_widget *w, md *m, ui_view_model d, const char *who)
     ui_widget_invalidate(w);
     request_images(w, m);
     return 0;
+}
+
+// Shows the parsed document d (taken over; freed on an error) in w.
+static int install(ui_widget *w, md *m, ui_view_model d, const char *who)
+{
+    ui_view_layout l = { 0 };
+    bool bar;
+    int err = lay_out(w, m, &d, NULL, &l, &bar);
+    if (err != 0) {
+        ui__view_free(&d);
+        return ui__fail(who, err, "laying the text out: %s", strerror(err));
+    }
+    return install_laid(w, m, d, l, bar, who);
+}
+
+// ---- Pages made on the worker thread (18.16.5a) ----
+
+// The views that asked for a page: the worker names them by id (a view may be destroyed
+// while its page is made).
+static ui_widget **loaders;
+static int nloaders, caploaders;
+static uint32_t next_id;
+
+static md *loader_md(uint32_t id)
+{
+    for (int i = 0; i < nloaders; i++) {
+        md *m = ui_widget_data(loaders[i]);
+        if (m->id == id)
+            return m;
+    }
+    return NULL;
+}
+
+static void forget_view(md *m)
+{
+    for (int i = 0; i < nloaders; i++) {
+        if (ui_widget_data(loaders[i]) == m) {
+            loaders[i] = loaders[--nloaders];
+            break;
+        }
+    }
+}
+
+static ui_widget *widget_of_md(const md *m)
+{
+    for (int i = 0; i < nloaders; i++)
+        if (ui_widget_data(loaders[i]) == m)
+            return loaders[i];
+    return NULL;
+}
+
+static int register_view(ui_widget *w, md *m)
+{
+    if (m->id != 0)
+        return 0;
+    if (nloaders == caploaders) {
+        int cap = caploaders ? 2 * caploaders : 4;
+        ui_widget **n = realloc(loaders, (size_t)cap * sizeof *n);
+        if (n == NULL)
+            return ENOMEM;
+        loaders = n;
+        caploaders = cap;
+    }
+    loaders[nloaders++] = w;
+    m->id = ++next_id;
+    return 0;
+}
+
+void ui__view_loaded(ui_view_job *j)
+{
+    md *m = loader_md(j->view);
+    if (m == NULL || j->gen != m->gen) {      // the view is gone, or a newer page was set
+        ui__view_job_free(j);
+        return;
+    }
+    ui_widget *w = widget_of_md(m);
+    int err = j->err;
+    if (err != 0) {
+        ui__fail("ui_view_load", err, "making the page: %s", strerror(err));
+    } else {
+        ui_view_lay_params now;
+        bool stale = !lay_params(w, m, &now) || memcmp(&now, &j->lay, sizeof now) != 0;
+        m->charset_known = j->known;
+        ui_view_model d = j->doc;
+        ui_view_layout l = j->layout;
+        bool bar = j->bar;
+        j->doc = (ui_view_model){ 0 };       // the widget owns them now
+        j->layout = (ui_view_layout){ 0 };
+        if (install_laid(w, m, d, l, bar, "ui_view_load") != 0)
+            err = errno;
+        else if (stale)
+            relayout(w, m);                  // resized or re-fonted meanwhile
+    }
+    ui__view_job_free(j);
+    int arg = err;
+    ui_emit(w, UI_LOADED, &arg);
+}
+
+static int load(ui_widget *w, bool html, const char *text, size_t len, const char *charset,
+                const char *who)
+{
+    md *m = md_of(w, who);
+    if (m == NULL)
+        return -1;
+    if (text == NULL && len > 0)
+        return ui__fail(who, EINVAL, "no text (NULL)");
+    ui_view_job *j = calloc(1, sizeof *j);
+    if (j != NULL) {
+        j->text = malloc(len + 1);
+        j->charset = charset != NULL ? strdup(charset) : NULL;
+    }
+    int err = j == NULL || j->text == NULL || (charset != NULL && j->charset == NULL) ? ENOMEM : 0;
+    if (err == 0 && !lay_params(w, m, &j->lay))
+        err = EINVAL;
+    if (err == 0)
+        err = register_view(w, m);
+    if (err != 0) {
+        ui__view_job_free(j);
+        return ui__fail(who, err, "asking for the page: %s", strerror(err));
+    }
+    if (len > 0)
+        memcpy(j->text, text, len);
+    j->text[len] = '\0';
+    j->len = len;
+    j->html = html;
+    j->view = m->id;
+    j->gen = ++m->gen;
+    if (ui__view_worker_submit(j) < 0) {
+        err = errno;
+        ui__view_job_free(j);
+        return ui__fail(who, err, "starting the worker: %s", strerror(err));
+    }
+    return 0;
+}
+
+int ui_view_load_markdown(ui_widget *w, const char *text, size_t len)
+{
+    return load(w, false, text, len, NULL, "ui_view_load_markdown");
+}
+
+int ui_view_load_html(ui_widget *w, const char *html, size_t len, const char *charset)
+{
+    return load(w, true, html, len, charset, "ui_view_load_html");
 }
 
 int ui_view_set_markdown(ui_widget *w, const char *text, size_t len)

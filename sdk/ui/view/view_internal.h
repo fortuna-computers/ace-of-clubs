@@ -213,6 +213,19 @@ int ui__view_layout_ex(ui_view_layout *l, const ui_view_model *d, const ui_view_
                        int cw, int ch, int pad, int spacing,
                        bool (*has_glyph)(uint32_t cp, void *ctx), void *ctx);
 
+// What a page is laid out for (the widget's size, font cell and padding), so that the layout
+// can run on another thread without the widget (18.16.5a). width is the text width without the
+// scroll bar, width_bar with it, height the view's.
+typedef struct {
+    int width, width_bar, height, cw, ch, pad, spacing, font;
+} ui_view_lay_params;
+
+// Lays d out for p: without the bar first, and again with it if the page is taller than the
+// view (narrower text is never shorter, so the bar stays). *bar says which one l holds.
+// Pure, safe on any thread; 0 or the error of ui__view_layout_ex (l is empty then).
+int ui__view_lay_out(const ui_view_lay_params *p, const ui_view_model *d, const ui_view_isize *isz,
+                     ui_view_layout *l, bool *bar);
+
 // Frees everything and zeroes l; safe to call twice.
 void ui__view_layout_free(ui_view_layout *l);
 

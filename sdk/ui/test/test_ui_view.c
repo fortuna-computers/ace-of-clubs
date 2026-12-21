@@ -207,6 +207,177 @@ static void test_failure_keeps_page(void)
     ui_exit();
 }
 
+// ---- ui_view_load_* (18.16.5a): the page is made on the worker thread ----
+
+static int loaded_n;
+static int loaded_err = -1;
+
+static void on_loaded(ui_widget *w, int event, void *arg, void *user)
+{
+    (void)w;
+    (void)user;
+    assert(event == UI_LOADED);
+    loaded_n++;
+    loaded_err = *(int *)arg;
+}
+
+// Runs the main loop until n more UI_LOADED arrived (at most 5 s); then a few more rounds, to
+// see that no extra one comes.
+static void wait_loaded(int n)
+{
+    int want = loaded_n + n;
+    for (int i = 0; i < 5000 && loaded_n < want; i++) {
+        assert(ui_dispatch() == 0);
+        usleep(1000);
+    }
+    assert(loaded_n == want);
+    for (int i = 0; i < 20; i++) {
+        assert(ui_dispatch() == 0);
+        usleep(1000);
+    }
+    assert(loaded_n == want);
+}
+
+static ui_widget *loading_setup(ui_window **win)
+{
+    ui_widget *m = setup(win, 200, 100);
+    ui_on(m, UI_LOADED, on_loaded, NULL);
+    loaded_n = 0;
+    loaded_err = -1;
+    return m;
+}
+
+static void test_load_shows_the_page(void)
+{
+    ui_window *win;
+    ui_widget *m = loading_setup(&win);
+    set(m, "# Old\n");
+    const char *html = "<html><head><title>New</title></head><body><h1>One</h1><h2>Two</h2></body></html>";
+    assert(ui_view_load_html(m, html, strlen(html), NULL) == 0);
+    // Nothing changes until the main loop takes the answer.
+    assert(loaded_n == 0 && ui_view_heading_count(m) == 1);
+    wait_loaded(1);
+    assert(loaded_err == 0);
+    assert(strcmp(ui_view_title(m), "New") == 0 && ui_view_heading_count(m) == 2);
+    const char *text;
+    assert(ui_view_heading(m, 1, NULL, &text, NULL) == 0 && strcmp(text, "Two") == 0);
+    // Markdown too, and the page is drawn.
+    assert(ui_view_load_markdown(m, "# Three\n", 8) == 0);
+    wait_loaded(1);
+    assert(loaded_err == 0 && ui_view_heading_count(m) == 1);
+    repaint(m);
+    assert(fake_count("text 6,6 ") >= 1);
+    ui_exit();
+}
+
+static void test_load_bad_arguments(void)
+{
+    ui_window *win;
+    ui_widget *m = loading_setup(&win);
+    quiet(true);
+    assert(ui_view_load_html(m, NULL, 1, NULL) == -1 && errno == EINVAL);
+    assert(ui_view_load_markdown(NULL, "x", 1) == -1);
+    quiet(false);
+    assert(ui_view_load_html(m, NULL, 0, NULL) == 0);   // an empty page
+    wait_loaded(1);
+    assert(loaded_err == 0);
+    ui_exit();
+}
+
+static void test_load_twice_shows_the_last(void)
+{
+    ui_window *win;
+    ui_widget *m = loading_setup(&win);
+    assert(ui_view_load_markdown(m, "# First\n", 8) == 0);
+    assert(ui_view_load_markdown(m, "# Second\n\n## More\n", 18) == 0);
+    // The first may be done already (and dropped on arrival) or still queued (dropped there):
+    // either way one event, for the second.
+    wait_loaded(1);
+    assert(loaded_err == 0 && ui_view_heading_count(m) == 2);
+    const char *text;
+    ui_view_heading(m, 0, NULL, &text, NULL);
+    assert(strcmp(text, "Second") == 0);
+    ui_exit();
+}
+
+static void test_load_then_set_drops_the_load(void)
+{
+    ui_window *win;
+    ui_widget *m = loading_setup(&win);
+    assert(ui_view_load_markdown(m, "# Loaded\n", 9) == 0);
+    set(m, "# Set\n");
+    for (int i = 0; i < 200; i++) {
+        assert(ui_dispatch() == 0);
+        usleep(1000);
+    }
+    assert(loaded_n == 0);
+    const char *text;
+    ui_view_heading(m, 0, NULL, &text, NULL);
+    assert(strcmp(text, "Set") == 0);
+    ui_exit();
+}
+
+static void test_load_then_destroy(void)
+{
+    ui_window *win;
+    ui_widget *m = loading_setup(&win);
+    char *big = paragraphs(2000, "word");
+    assert(ui_view_load_markdown(m, big, strlen(big)) == 0);
+    free(big);
+    ui_widget_destroy(m);
+    for (int i = 0; i < 300; i++) {
+        assert(ui_dispatch() == 0);
+        usleep(1000);
+    }
+    assert(loaded_n == 0);
+    // The worker still works for another view.
+    ui_widget *m2 = ui_view_new(win, 0, 0, 100, 100, 0);
+    ui_on(m2, UI_LOADED, on_loaded, NULL);
+    assert(ui_view_load_markdown(m2, "# Again\n", 8) == 0);
+    wait_loaded(1);
+    assert(loaded_err == 0 && ui_view_heading_count(m2) == 1);
+    ui_exit();
+}
+
+static void test_load_failure_keeps_page(void)
+{
+    ui_window *win;
+    ui_widget *m = loading_setup(&win);
+    set(m, "# Keep\n");
+    void *(*saved)(void *, size_t) = ui__view_realloc;
+    ui__view_realloc = failing_realloc;
+    quiet(true);
+    assert(ui_view_load_markdown(m, "# New\n", 6) == 0);
+    wait_loaded(1);
+    quiet(false);
+    ui__view_realloc = saved;
+    assert(loaded_err == ENOMEM);
+    const char *text;
+    assert(ui_view_heading_count(m) == 1);
+    ui_view_heading(m, 0, NULL, &text, NULL);
+    assert(strcmp(text, "Keep") == 0);
+    ui_exit();
+}
+
+// The window was resized while the page was made: the layout is redone for the new size.
+static void test_load_resized_meanwhile(void)
+{
+    ui_window *win;
+    ui_widget *m = loading_setup(&win);
+    char *text = paragraphs(40, "aaaa bbbb cccc dddd");
+    assert(ui_view_load_markdown(m, text, strlen(text)) == 0);
+    ui_widget_move(m, 0, 0, 100, 100);   // narrower: two lines a paragraph
+    wait_loaded(1);
+    assert(loaded_err == 0);
+    ui_view_set_scroll(m, 1000000);
+    int end = ui_view_scroll(m);
+    set(m, text);                        // the same page laid out at once, for the new size
+    ui_view_set_scroll(m, 1000000);
+    assert(end > 0 && ui_view_scroll(m) == end);
+    free(text);
+    ui_exit();
+}
+
 static void test_styles(void)
 {
     ui_window *win;
@@ -1533,6 +1704,13 @@ int main(void)
     test_fit();
     test_headings();
     test_failure_keeps_page();
+    test_load_shows_the_page();
+    test_load_bad_arguments();
+    test_load_twice_shows_the_last();
+    test_load_then_set_drops_the_load();
+    test_load_then_destroy();
+    test_load_failure_keeps_page();
+    test_load_resized_meanwhile();
     test_styles();
     test_paint_skips_far_fragments();
     test_scroll();

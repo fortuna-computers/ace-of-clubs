@@ -6,6 +6,7 @@
 // uitest hold: a window with a widget; runs until killed.
 // uitest drag: two lists and a tree to drag selected rows between (task 9.9a), by hand;
 // prints each drag event; Ctrl copies, otherwise move. Runs until closed.
+// uitest loadbench: times the parse and the layout of synthetic HTML pages (needs a running WM).
 // uitest areabench: times ui_area_replace on a 64 KB area (needs a running WM).
 // uitest clip: the clipboard through ui_clip_* against a running WM (task
 // 9.2.13): 3000 bytes set and read back, then empty; prints "ok" or what
@@ -373,6 +374,90 @@ static int child_areabench(void)
         r = bench_once(false);
     ui_exit();
     return r == 0 ? 0 : 1;
+}
+
+
+static int loaded_n, loaded_err = -1;
+
+static void loaded_cb(ui_widget *w, int event, void *arg, void *user)
+{
+    (void)w;
+    (void)user;
+    if (event == UI_LOADED) {
+        loaded_n++;
+        loaded_err = *(int *)arg;
+    }
+}
+
+// uitest loadbench (task 18.16.5a): a measurement, not a check. Synthetic HTML of 100, 200,
+// 500 and 1000 KB (paragraphs, headings, a table, links); prints the parse and layout times.
+static char *bench_page(size_t kb)
+{
+    size_t cap = kb * 1024 + 4096, n = 0;
+    char *p = malloc(cap);
+    if (p == NULL)
+        return NULL;
+    n += snprintf(p + n, cap - n, "<html><head><title>bench</title></head><body>");
+    for (int i = 0; n + 1200 < kb * 1024; i++) {
+        n += snprintf(p + n, cap - n, "<h2>Section %d</h2>", i);
+        n += snprintf(p + n, cap - n,
+                      "<p>Lorem ipsum <b>dolor</b> sit amet, <a href=\"/wiki/Page_%d\">link %d</a>, "
+                      "consectetur adipiscing elit, sed do eiusmod tempor incididunt ut labore et "
+                      "dolore magna aliqua. Ut enim ad minim veniam, quis nostrud exercitation "
+                      "ullamco laboris nisi ut aliquip ex ea commodo consequat.</p>", i, i);
+        if (i % 10 == 0)
+            n += snprintf(p + n, cap - n,
+                          "<table><tr><th>A</th><th>B</th><th>C</th></tr>"
+                          "<tr><td>one %d</td><td>two</td><td><a href=\"/x%d\">three</a></td></tr>"
+                          "<tr><td>four</td><td>five</td><td>six</td></tr></table>", i, i);
+    }
+    n += snprintf(p + n, cap - n, "</body></html>");
+    return p;
+}
+
+static int child_loadbench(void)
+{
+    if (ui_init() < 0)
+        return 2;
+    ui_window *win = ui_window_new("uitest loadbench", 400, 300, 0);
+    ui_widget *v = win != NULL ? ui_view_new(win, 0, 0, 390, 290, 0) : NULL;
+    if (v == NULL)
+        return 1;
+    static const size_t sizes[] = { 100, 200, 500, 1000 };
+    for (size_t i = 0; i < 4; i++) {
+        char *page = bench_page(sizes[i]);
+        if (page == NULL) {
+            printf("loadbench %zu KB: no memory\n", sizes[i]);
+            continue;
+        }
+        long t0 = now_ms();
+        int r = ui_view_set_html(v, page, strlen(page), NULL);
+        long t1 = now_ms();
+        ui_dispatch();
+        long t2 = now_ms();
+        printf("loadbench %zu KB set_html %d: %ld ms, first paint %ld ms\n", sizes[i], r, t1 - t0,
+               t2 - t1);
+        // The same through the worker: how long the main loop stalls, and the time to UI_LOADED.
+        loaded_n = 0;
+        ui_on(v, UI_LOADED, loaded_cb, NULL);
+        t0 = now_ms();
+        long worst = 0, last = t0;
+        r = ui_view_load_html(v, page, strlen(page), NULL);
+        while (r == 0 && loaded_n == 0 && now_ms() < t0 + 20000) {
+            ui_dispatch();
+            sleep_ms(5);
+            long t = now_ms();
+            worst = t - last > worst ? t - last : worst;
+            last = t;
+        }
+        printf("loadbench %zu KB load_html %d: %ld ms to UI_LOADED (err %d), main loop stalled at most %ld ms\n",
+               sizes[i], r, now_ms() - t0, loaded_err, worst);
+        free(page);
+    }
+    ui_widget_destroy(win);
+    ui_dispatch();
+    ui_exit();
+    return 0;
 }
 
 // ---- Checks -------------------------------------------------------------------
@@ -995,6 +1080,18 @@ static void test_html(void)
                (long)((t1.tv_sec - t0.tv_sec) * 1000 + (t1.tv_nsec - t0.tv_nsec) / 1000000));
         free(big);
     }
+    // 18.16.5a: a page made on the worker thread arrives from the main loop as UI_LOADED.
+    {
+        loaded_n = 0;
+        ui_on(v, UI_LOADED, loaded_cb, NULL);
+        static const char lp[] = "<title>Loaded</title><h1>Head</h1><p>text</p>";
+        CHECK(ui_view_load_html(v, lp, sizeof lp - 1, NULL) == 0);
+        for (long end = now_ms() + 5000; loaded_n == 0 && now_ms() < end; sleep_ms(5))
+            ui_dispatch();
+        CHECK(loaded_n == 1 && loaded_err == 0 && strcmp(ui_view_title(v), "Loaded") == 0
+              && ui_view_heading_count(v) == 1);
+    }
+
     CHECK(ui_widget_destroy(win) == 0);
 }
 
@@ -1419,9 +1516,11 @@ int main(int argc, char **argv)
             return child_clip();
         if (strcmp(argv[1], "drag") == 0)
             return child_drag();
+        if (strcmp(argv[1], "loadbench") == 0)
+            return child_loadbench();
         if (strcmp(argv[1], "areabench") == 0)
             return child_areabench();
-        fprintf(stderr, "usage: uitest [hold | clip | drag | areabench]\n");
+        fprintf(stderr, "usage: uitest [hold | clip | drag | areabench | loadbench]\n");
         return 2;
     }
     if (exists("/mq/wm")) {

@@ -550,7 +550,7 @@ static void test_spawn_stdio(void)
     close(b);
 }
 
-// 16 sockets in the system, 16 fds per process: a chain of processes opens
+// 24 sockets in the system, 32 fds per process: a chain of processes opens
 // sockets until one sees the system's limit (ENFILE). Exit codes carry the
 // result.
 static void test_limit(void)

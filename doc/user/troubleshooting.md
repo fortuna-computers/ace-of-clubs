@@ -43,8 +43,8 @@ confirms it. Reboot to get it back. To find what eats the RAM, run
 ([memwatch](apps/shell/memwatch.md)). The kernel's debug console names the stack
 size and the free blocks at the moment of the failure.
 
-**`rm -r` or `du` stops on a deep folder.** A process has 16 open files and a
-tree walk holds one per level, so about 13 levels is the limit.
+**`rm -r` or `du` stops on a deep folder.** A process has 32 open files and a
+tree walk holds one per level, so about 29 levels is the limit.
 
 **`Segmentation fault`.** The program crashed; only that program ended.
 Exit code 139.

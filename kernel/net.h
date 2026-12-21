@@ -209,7 +209,7 @@ esp_err_t net_ntp_status(net_ntp_status_t *st);
 // as net_sock_*'s. A session's calls are serialized by its own lock, so
 // threads sharing the fd may use it at once. At most NET_TLS_MAX sessions
 // exist at a time, system-wide; each takes ~45 KB of PSRAM.
-#define NET_TLS_MAX 8
+#define NET_TLS_MAX 12
 
 typedef struct net_tls net_tls_t;
 

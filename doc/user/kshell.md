@@ -68,7 +68,7 @@ Numbers in memory and disk commands are hexadecimal (`0x` optional).
 
 | Command | What it does |
 |---|---|
-| `ps` | the processes |
+| `ps` | the processes, and how many of the system's 40 file descriptors are open (`descriptors: 3 files open of 40`; the other 24 of ESP-IDF's 64 are kept for sockets) |
 | `kill PID` | stop a process when kshell exits |
 | `tasks` | the FreeRTOS tasks: state, priority, core, stack, CPU use |
 

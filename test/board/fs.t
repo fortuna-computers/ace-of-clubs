@@ -114,7 +114,7 @@ L
 $ echo C > Case.txt; cat case.txt
 C
 
-# --- deep trees (rm -r and du stop at 13 levels: one fd per level)
+# --- deep trees (rm -r and du stop at about 29 levels: one fd per level)
 $ mkdir -p t/1/2/3/4/5/6/7/8/9/10/11; touch t/1/2/3/4/5/6/7/8/9/10/11/leaf; find t -name leaf
 t/1/2/3/4/5/6/7/8/9/10/11/leaf
 $ du t | tail -n 1 | cut -f 2

@@ -54,9 +54,9 @@ Each connection has one session, a shell or a command:
 
 The shell starts in `$HOME` (or `/`). The client gets the program's exit status. **Memory limits:**
 a program started by a session needs its own stack in the board's scarce internal RAM, so only one or
-two sessions with a running shell fit at a time, and a process has 16 descriptors: a session on pipes
-takes 4 of them (a pty session, 2), so with every session on pipes a fourth one at once cannot start its
-program (the client is told `can't start the session` and gets exit status 1).
+two sessions with a running shell fit at a time. A session that cannot start its program tells the
+client `can't start the session` and gives exit status 1. Descriptors are no limit: a session on pipes
+takes 5 of the 32 a process has (its connection and 4 for the pipes; a pty session, 3).
 
 ### File transfer
 

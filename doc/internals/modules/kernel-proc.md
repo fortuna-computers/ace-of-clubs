@@ -71,7 +71,7 @@ Exit codes of a stopped process, like a shell's 128 + signal number.
 ```
 
 ```c fragment
-#define PROC_FILES_MAX 16   // fds a process may have open, 0/1/2 included
+#define PROC_FILES_MAX 32   // fds a process may have open, 0/1/2 included
 ```
 
 The pgid argument of proc_spawn: which process group the new process

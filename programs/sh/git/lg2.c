@@ -80,7 +80,7 @@ int main(int argc, char **argv)
 		usage(argv[0]);
 
 	git_libgit2_init();
-	/* ace: keep open pack files well under the 16 fds a process has. */
+	/* ace: keep open pack files well under the 32 fds a process has. */
 	git_libgit2_opts(GIT_OPT_SET_MWINDOW_FILE_LIMIT, (size_t)8);
 	/* ace: https:// through the kernel's TLS (sdk/libgit2/ace/tls_stream.c). */
 	if (ace_libgit2_init() < 0) {

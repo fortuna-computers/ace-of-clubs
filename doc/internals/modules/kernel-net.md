@@ -157,7 +157,7 @@ threads sharing the fd may use it at once. At most NET_TLS_MAX sessions
 exist at a time, system-wide; each takes ~45 KB of PSRAM.
 
 ```c fragment
-#define NET_TLS_MAX 8
+#define NET_TLS_MAX 12
 ```
 
 ```c fragment

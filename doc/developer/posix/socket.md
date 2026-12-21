@@ -13,7 +13,7 @@ BSD sockets on lwIP. A socket is a file descriptor, so `read`, `write`, `close`,
 - `ioctl(fd, FIONBIO, ...)` and `fcntl(O_NONBLOCK)` make a socket non-blocking.
 - `close(1); dup(s)` does not move the stream behind standard output; use `dup2`.
 - For TLS, see [ace/tls.h](../ace/ace-tls.md): the kernel turns a connected socket into a TLS one.
-- Sockets count against the 16 descriptors of a process, and the system has a limited number in all.
+- Sockets count against the 32 descriptors of a process, and the system has 24 in all (then `ENFILE`).
 
 ## Example
 

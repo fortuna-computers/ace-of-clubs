@@ -15,7 +15,7 @@
 // the type (SOCK_CLOEXEC changes nothing: there is no exec).
 //
 // Differences from Unix:
-// - 16 sockets in the whole system (then ENFILE), within the 16 fds a
+// - 24 sockets in the whole system (then ENFILE), within the 32 fds a
 //   process has (EMFILE).
 // - No SIGPIPE: a send or write to a connection the peer closed fails
 //   (EPIPE, ECONNRESET or, from lwIP once the reset came, ENOTCONN) and the

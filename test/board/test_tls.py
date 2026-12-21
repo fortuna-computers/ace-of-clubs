@@ -2,7 +2,7 @@
 on this PC (the Pi), and the board fetches from it over Wi-Fi. Covers a
 verified fetch with --cacert, an unknown CA, -k, a certificate for another
 host, an expired one, a TLS 1.2-only server, fetch -v's TLS lines, a
-256 KB body, and the 8-session limit (ENFILE) with tlstest's hold/enfile
+256 KB body, and the 12-session limit (ENFILE) with tlstest's hold/enfile
 modes against a silent server.
 
 Skipped unless the board is on Wi-Fi and reaches this PC. The test CA
@@ -247,9 +247,9 @@ def test_session_limit(b):
         # One short line, so nothing is typed while the holds print (and
         # long lines are where the UART link garbles).
         b.run(f"T=/sd/tests/tlstest; A={st['pi']}; P={port}")
-        out, _ = b.run("$T hold $A $P 4 & $T hold $A $P 4 & sleep 4; $T enfile $A $P", timeout=30)
+        out, _ = b.run("$T hold $A $P 6 & $T hold $A $P 6 & sleep 4; $T enfile $A $P", timeout=30)
         pids = re.findall(r"^\[(\d+)\]$", "\n".join(out), re.M)
-        assert len(pids) == 2 and out.count("holding 4") == 2, out
+        assert len(pids) == 2 and out.count("holding 6") == 2, out
         assert out[-1:] == ["enfile: yes"], out
     finally:
         # sh has no kill command: Lua's posix.kill.

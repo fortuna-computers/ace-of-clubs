@@ -62,9 +62,12 @@ CONFIG_FREERTOS_RUN_TIME_COUNTER_TYPE_U64=y
 # nudge never reaches whoever uses index 0 (kshell, ESP-IDF).
 CONFIG_FREERTOS_TASK_NOTIFICATION_ARRAY_ENTRIES=2
 
-# Sockets for programs (task 8.8): 16 in the whole system (lwIP's default
-# is 10); each process also has at most 16 fds.
-CONFIG_LWIP_MAX_SOCKETS=16
+# Sockets for programs (task 8.8, raised for 17.15e): 24 in the whole
+# system (lwIP's default is 10), and as many TCP connections; each process
+# has at most 32 fds. ESP-IDF's one 64-entry fd table holds both: lwIP
+# keeps its top 24 for sockets, which leaves 40 for files.
+CONFIG_LWIP_MAX_SOCKETS=24
+CONFIG_LWIP_MAX_ACTIVE_TCP=24
 # Counts the bytes waiting on a socket: ioctl FIONREAD needs it.
 CONFIG_LWIP_SO_RCVBUF=y
 

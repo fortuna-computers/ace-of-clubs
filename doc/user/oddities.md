@@ -28,9 +28,9 @@ wrong, see [Troubleshooting](troubleshooting.md).
 
 ## Limits
 
-- **16 open files per process** (standard input, output and error count). A
+- **32 open files per process** (standard input, output and error count). A
   directory tree walk (`rm -r`, `du`) holds one per level, so it stops about
-  13 levels down.
+  29 levels down.
 - **A command line is at most 16 KB**, and `sh` lines at most 510 bytes.
 - **A temporary file** (`tmpfile()`) holds at most 1 MB.
 - **Pipes** hold 4 KB; writes up to 512 bytes are atomic.

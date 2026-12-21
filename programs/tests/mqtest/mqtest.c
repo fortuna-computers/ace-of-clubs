@@ -217,7 +217,7 @@ static int wait_code(int pid)
     return WIFEXITED(status) ? WEXITSTATUS(status) : -1;
 }
 
-// 32 queues in the system, but a process has only 16 fds: each process
+// 32 queues in the system, and a process has 32 fds (29 free): each process
 // in a chain opens queues until its fds run out, then starts the next,
 // until one sees the system's limit (ENOSPC). Exit codes carry the result.
 static void test_queue_limit(void)

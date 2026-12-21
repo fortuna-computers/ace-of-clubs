@@ -482,7 +482,7 @@ static void test_limits(void)
         close(masters[--open_count]);
 
     // Fds run out: EMFILE, and nothing is left behind.
-    int fillers[16];
+    int fillers[32];
     int filled = 0;
     for (;;) {
         int fd = dup(1);

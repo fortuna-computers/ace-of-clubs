@@ -138,16 +138,16 @@ static void test_nonblock(void)
 
 static void test_out_of_fds(void)
 {
-    // fds 3..15 are free: 6 pipes take 12, the 7th has one fd left.
-    int p[7][2];
-    for (int i = 0; i < 6; i++)
+    // fds 3..31 are free: 14 pipes take 28, the 15th has one fd left.
+    int p[15][2];
+    for (int i = 0; i < 14; i++)
         CHECK(pipe(p[i]) == 0);
     errno = 0;
-    CHECK(pipe(p[6]) == -1 && errno == EMFILE);
+    CHECK(pipe(p[14]) == -1 && errno == EMFILE);
     // The failed call left its one free fd free.
     int one[2];
     CHECK(pipe(one) == -1);
-    for (int i = 0; i < 6; i++) {
+    for (int i = 0; i < 14; i++) {
         close(p[i][0]);
         close(p[i][1]);
     }

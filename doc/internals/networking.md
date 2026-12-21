@@ -32,8 +32,10 @@ Station mode only: the board joins a router.
   number, size and field offset the SDK states, and static assertions in both
   places check them.
 - A refused connection (lwIP reports a reset) becomes `ECONNREFUSED`.
-- At most 16 sockets in the whole system (`ENFILE`), within 16 descriptors per
-  process. An idle loopback TCP connection costs about 3 KB of internal RAM.
+- At most 24 sockets in the whole system (`ENFILE`), within 32 descriptors per
+  process. ESP-IDF has one table of 64 descriptors for every file and socket of
+  the system; lwIP keeps its top 24 for sockets, which leaves 40 for files.
+  kshell's `ps` prints how many of those 40 are open. An idle loopback TCP connection costs about 3 KB of internal RAM.
 - The resolver copies lwIP's `getaddrinfo` result into the process's own memory.
   Services are port numbers only; there is no reverse lookup.
 
@@ -42,7 +44,7 @@ Station mode only: the board joins a router.
 `ace_tls_start(fd, ...)` upgrades a connected TCP socket **in place**: the kernel
 runs the mbedTLS session, which belongs to the descriptor (the last close sends
 `close_notify`; it is also cleaned up when the process ends). TLS 1.2 and 1.3,
-client only, at most 8 sessions in the whole system. The certificate chain is
+client only, at most 12 sessions in the whole system. The certificate chain is
 checked against Mozilla's CA bundle in flash, with the hostname and the dates, so
 the clock has to be right. See [ace/tls.h](../developer/ace/ace-tls.md).
 

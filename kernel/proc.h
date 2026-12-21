@@ -45,7 +45,7 @@ typedef struct tty tty_t;   // drivers/tty.h
 #define PROC_EXIT_SEGFAULT    139   // CPU fault: bad address (SIGSEGV)
 #define PROC_EXIT_PIPE        141   // wrote to a pipe no one reads (SIGPIPE)
 
-#define PROC_FILES_MAX 16   // fds a process may have open, 0/1/2 included
+#define PROC_FILES_MAX 32   // fds a process may have open, 0/1/2 included
 
 // The pgid argument of proc_spawn: which process group the new process
 // joins. A group is the processes Ctrl-C stops together (a shell's

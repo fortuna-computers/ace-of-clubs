@@ -141,14 +141,15 @@ static void test_streams(void)
     CHECK(fopen("fdtest.tmp", "rw") == NULL && errno == EINVAL);
 }
 
-// The fd table holds 16 (13 beyond stdin, stdout, stderr: EMFILE). Opens
-// of one path share one VFS file, so the fd table runs out first.
+// The fd table holds 32: fds 3..31 open (29 beyond stdin, stdout,
+// stderr), the 30th gives EMFILE. Opens of one path share one VFS file, so
+// the fd table runs out first.
 static void test_fd_limit(void)
 {
-    int fds[20], count = 0;
-    while (count < 20 && (fds[count] = open("/sd/tests/hello.txt", O_RDONLY)) >= 0)
+    int fds[40], count = 0;
+    while (count < 40 && (fds[count] = open("/sd/tests/hello.txt", O_RDONLY)) >= 0)
         count++;
-    CHECK(count >= 1 && count <= 13 && (errno == EMFILE || errno == ENFILE));
+    CHECK(count == 29 && errno == EMFILE);
     printf("opened /sd/tests/hello.txt %d times, then: %s\n", count, strerror(errno));
     while (count > 0)
         close(fds[--count]);

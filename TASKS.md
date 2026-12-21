@@ -62,7 +62,6 @@ Bugs Andre reports one by one, grouped by application: an application is a row `
 | 18.2 File manager | | | — |
 | 18.3 Start menu | | | — |
 | 18.4 Music player | | | — |
-| &nbsp;&nbsp;&nbsp;18.4.1 XM files load slowly and play choppily: commit the measured cheap fixes (stash `queue: 18.4.1 skipped`). | plan: xm-speed | S | Sonnet |
 | 18.5 Window manager (WM) | | | — |
 | 18.8 CP/M emulator | | | — |
 | &nbsp;&nbsp;&nbsp;18.8.2a Add Ladder, Catchum, Sargon Chess, VDE, NSWEEP, F83 Forth to the ROM drives (unpack crunched archives; VDE set up on the board). | plan: cpm-drives-software | M | |

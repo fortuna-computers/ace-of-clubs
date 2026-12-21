@@ -82,8 +82,8 @@ libxm cannot tell how long a song is, and its own seek is not reliable. The
 reader plays the song once, silently, at 1000 Hz at open, until it jumps back to a
 row it has already played, and scales that count to 44100 Hz: `frames` is within a
 few milliseconds. The song does not loop: replay with `xmf_seek(x, 0)`. A song
-over one hour is refused. Opening costs a small part of the song's length (a
-30 s song with 8 channels: 0.8 s).
+over one hour is refused. The scan steps the song tick by tick without mixing, so opening is cheap: a
+467 s song with 32 channels opened in 32 s before and takes about 6 s now.
 
 `xmf_seek` restarts the song and plays it silently the same way up to `frame`
 (30 s song, 8 channels: 0.4 s to the middle). The position is accurate to about

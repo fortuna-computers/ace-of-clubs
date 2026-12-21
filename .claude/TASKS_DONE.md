@@ -500,6 +500,7 @@ What the shell (3) needs from the kernel.
 
 ### 18. Later bugs
 
+- [x] 18.4.1 XM open is about 5x faster: `xm_count_frames` (`sdk/xm/libxm_play.c`) steps the song without mixing for `measure()` in `xmfile.c`; single-precision `xm_exp2f`/`xm_sqrtf` in `xm_config.h`; `-O2` for libaudio and `xmsmoke` (`kernel/main/rom.cmake`); linear interpolation stays on; done 2026-12-20.
 - [x] 18.1.1 Calculator Programmer mode: the key grid fills the height of the Base group (`add_buttons` in `programs/wm/calc/calc.c` splits the grid height over the rows); done 2026-12-20.
 - [x] 18.16.3 The mail reading pane shows *Loading...* while a message loads (`show_message` in `programs/wm/mail/mail.c`; only when the job was queued); done 2026-12-20.
 - [x] 18.16.4 New message showed no To, Cc or Subject fields: `layout()` in `programs/wm/mail/mail_compose.c` moved them with height 0 (a move makes the size explicit); they now get `FIELD_H`; done 2026-12-20.

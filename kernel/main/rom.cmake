@@ -54,6 +54,7 @@ set(program_stack_size_imgsmoke 16384) # stb_image smoke test (17.6a); to start:
 set(program_uses_imgsmoke image)
 set(program_stack_size_xmsmoke 16384)  # libxm smoke test (16.39c); to start: measure the peak
 set(program_sources_xmsmoke ${ACE_XM})
+set(program_cflags_xmsmoke -O2)
 # Extra compiler flags per program. neatvi (programs/sh/vi/, upstream with a few
 # marked patches) warns under -Wextra, as sbase does: warnings off.
 set(program_cflags_vi -w)
@@ -403,7 +404,7 @@ endfunction()
 set(lib_cflags_z -w)
 set(lib_cflags_image -w)
 set(lib_cflags_uiterm -w)
-set(lib_cflags_audio -w)   # minimp3, libxm, micromod (16.58e)
+set(lib_cflags_audio -w -O2)   # minimp3, libxm, micromod (16.58e)
 foreach(lib IN ITEMS wm ui z image uiview uicode uiterm audio game)
     ace_sdk_library(${lib} NO_TARGET OUTPUT_DIR "${lib_dir}" CFLAGS ${program_cflags} ${lib_cflags_${lib}})
     get_property(lib_file GLOBAL PROPERTY ACE_LIB_FILE_${lib})

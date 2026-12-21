@@ -29,26 +29,21 @@ int xmf_sniff(const void *header, size_t len)
            && h[37] == 0x1A && h[58] == 0x04 && h[59] == 0x01;
 }
 
-// Plays the song from the start at SCAN_RATE until it loops, counting frames,
-// then rewinds. Returns the length in frames at XMF_RATE, or 0 if the song does
-// not end within an hour.
+// Counts the song's frames from the start at SCAN_RATE until it loops (no mixing: ticks
+// only, xm_count_frames in libxm_play.c), then rewinds. Returns the length in frames at
+// XMF_RATE, or 0 if the song does not end within an hour.
+uint64_t xm_count_frames(xm_context_t *ctx, uint64_t max);
+
 static uint32_t measure(xm_context_t *ctx)
 {
-    float one[2];
-    uint64_t scan = 0;
+    uint64_t max = (uint64_t)3600 * SCAN_RATE;
     xm_set_sample_rate(ctx, SCAN_RATE);
     xm_set_max_loop_count(ctx, 1);
-    for (;;) {
-        xm_generate_samples(ctx, one, 1);
-        if (xm_get_loop_count(ctx) > 0)
-            break;   // that frame was the first of the repeat: not counted
-        if (++scan >= (uint64_t)3600 * SCAN_RATE)
-            return 0;
-    }
+    uint64_t scan = xm_count_frames(ctx, max);
     xm_reset_context(ctx);
     xm_set_sample_rate(ctx, XMF_RATE);
     xm_set_max_loop_count(ctx, 1);
-    return (uint32_t)(scan * XMF_RATE / SCAN_RATE);
+    return scan >= max ? 0 : (uint32_t)(scan * XMF_RATE / SCAN_RATE);
 }
 
 // Loads data (not kept) into a new xmf_t and measures it.

@@ -98,6 +98,21 @@ at every boot (`Test mode is on: ...`). Still written on the card outside `/sd/t
 saved volume and speaker (`/sd/var/volume`, `speaker`, `audio.t`), service
 logs (`/sd/var/log/bt-*`, removed after), `pixed.t`'s `/sd/px.fvb`.
 
+## Soak (internal RAM drift)
+
+`test/board/soak.py` is not part of the battery. It loops shell scenarios (`spawn`, `files`,
+`fetch`, `sockets`, `net`, `threads`, `images`; loopback only) and reads `memwatch` before,
+after round 1 (the baseline) and after the last round. A scenario passes if the internal
+`free` and `largest` did not shrink by more than `--tol` bytes from the baseline.
+
+    test/board/soak.py --calibrate          # idle board: print the noise, to choose --tol
+    test/board/soak.py --tol 512 spawn fetch
+    test/board/soak.py --list
+
+On an idle board `free` moves by about 50 bytes; the default tolerance is 2048. Take
+`.claude/TEST.lock` first. The GUI scenarios (open and close window programs) are not there:
+they need a shell command to start a window program and close its window.
+
 ## Looking at a live board
 
 `kernel/tools/attach.sh [-k] [-l LOG] [COMMAND[@SECONDS]...]` runs commands on a board that is

@@ -320,6 +320,8 @@ What the shell (3) needs from the kernel.
 - [x] 16.67b Doc sweep of `doc/internals` and `doc/game`: game pages renamed `game-*.md`; kernel header pages matched to the headers (missing functions and types added); boot order, clock (UTC), port names, sizes and `.claude/` or task references fixed; done 2026-12-21.
 - [x] 16.67c Doc sweep of `doc/developer/lua` and the top-level `doc/developer/*.md` pages: library pages renamed `lib-ftp`, `lib-gemini`, `lib-gopher`, `lib-mail`, `lib-rss`, `service-h` (unique names; `make doc-check` clean); `size_util.h` and `mod_sniff` documented; clock, `posix.access` and indirect text fixed; done 2026-12-21.
 - [x] 16.67d Doc sweep of `doc/developer/gui`, `ace`, `posix`: functions checked against `sdk/include/ace`, `sdk/ui`, `sdk/symbols.txt`; `atof`/`fsync` contradictions fixed, `pthread` ENOTSUP calls named, `ui_view` called the document view; done 2026-12-21.
+- [x] 16.67e Doc sweep of `doc/developer/examples`, the READMEs and `credits.md`: `ex-time.md` (UTC clock), `doc/README.md`'s tree in its folders' order, credits for every vendored library, font, picture and data set; done 2026-12-21.
+- [x] 16.67 `doc/` consistency sweep (a-e): every page checked against the code, unique file names, `make doc-check`; done 2026-12-21.
 
 - [x] 16.1 Faster development tasks: `boot.t` stops listing `/sys/tests`, a code map for the WM.
 - [x] 16.2 Bug: a label does not erase its old text when the text changes.

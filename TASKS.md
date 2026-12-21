@@ -35,8 +35,6 @@ Tasks not yet implemented. Planned: ✅ when a plan file exists. When a task is 
 | &nbsp;&nbsp;&nbsp;16.8c Remove the garbling workarounds once two full battery runs after the fix (16.8d or 16.8b) are clean: `ftpwin.t`'s `h.lua` and the short-line rule, `test_kshell.py`'s Wi-Fi-off run, the garbling note in `doc/user/oddities.md`, OPEN_QUESTIONS "UART garbling and the shared GPIO44" (the runner's echo-check stays). After whichever of 16.8d/16.8b ends the garbling. |  | S |  |
 | &nbsp;&nbsp;&nbsp;16.8e Last fallback, only if 16.8d and 16.8b leave garbling: the runner's sh channel on the native USB port (fix the debug USB's lost bytes, keep the UART terminal tests on the UART). Not planned. |  |  |  |
 | 16.66 Full board battery in 10 minutes (DECISIONS "Battery in 10 minutes (16.66)"). Measure first; the rest is planned from the numbers. |  |  |  |
-| 16.67 `doc/` consistency sweep (Andre, 2026-12-21): bring every page up to date with the latest development, remove repeated and contradicting text, replace indirect statements with direct ones, simplify; follows `.claude/DOCUMENTATION.md`. A DEVELOP task (only DEVELOP writes `doc/`). DECISIONS "Doc consistency sweep (16.67)". Plan: doc-sweep (shared; a first, e last). | ✅ | a-d: M, e: S | — |
-| &nbsp;&nbsp;&nbsp;16.67e `doc/developer/examples`, `doc/developer/README.md`, `doc/README.md`, `doc/credits.md` (~1,450 lines), and the cross-folder moves a-d listed; last. Plan: doc-sweep. | ✅ | S | Sonnet |
 | 16.68 Fix the letter "Z" in the graphics card (Andre's own task, by hand, graphics-card repo). | | | |
 
 

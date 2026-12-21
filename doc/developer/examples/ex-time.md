@@ -1,9 +1,10 @@
 # Example: the time
 
-Get the current time and print it. Ace of Clubs keeps **local time** everywhere
-(there are no time zones: `TZ` is unset), so `localtime()` and `gmtime()` give
-the same fields. If the clock was never set, file dates and `time()` count from
-1980-01-01 since boot.
+Get the current time and print it. The clock holds **UTC**; the time zone is the
+fixed offset `clock.utc_offset`, which the kernel puts in `TZ`, so `localtime()`
+gives local time and `gmtime()` UTC ([time.h](../posix/time.md)). If the clock was
+never set, `time()` counts from 1970-01-01 since boot (file dates from 1980-01-01,
+the first date FAT holds).
 
 ## Example
 

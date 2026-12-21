@@ -28,6 +28,7 @@ sshd: remote.allow: 'x' is not lan or any
 # --- the port is taken
 $ nc -l -w 4 2225 &
 ~ \[\d+\]
+# nc -l has no ready signal
 $ sleep 1; sshd -p 2225
 ~ sshd: bind to port 2225 failed: .*
 ? 1

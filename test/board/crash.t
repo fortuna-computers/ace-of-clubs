@@ -49,6 +49,7 @@ Segmentation fault
 139
 
 # As a background job: sh's notice at the next prompt names the fault.
+# nothing observable says the fault happened yet: the sleep stays
 $! /sd/tests/crash read & sleep 1
 ~ \[\d+\]
 ~ \[\d+\] segmentation fault  /sd/tests/crash read

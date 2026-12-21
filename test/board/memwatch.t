@@ -15,6 +15,7 @@ $ memwatch -l /sd/nonexistent/x.csv; echo $?
 memwatch: /sd/nonexistent/x.csv: No such file or directory
 1
 $ rm -f /sd/mw.csv
+# the 4.5 s is the logging time under test (about four samples at -i 1)
 $ lua -e 'P = require("posix") pid = P.spawn({"/sys/sh/memwatch", "-l", "/sd/mw.csv", "-i", "1"}) P.sleep(4.5) P.kill(pid, 15) P.wait(pid)'
 $ lua -e 'local n = 0 for l in io.lines("/sd/mw.csv") do if l:match("^%d") then n = n + 1 end end print(n >= 3)'
 true

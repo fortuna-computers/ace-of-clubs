@@ -22,6 +22,7 @@ $ /sd/tests/threadtest spin
 
 # kill on a process whose threads spin: every thread goes, ps counts them
 # before.
+# the 0.5 s lets the busy threads start
 $ lua -e 'P = require("posix") A = require("ace") pid = P.spawn({"/sd/tests/threadtest", "busy", "3"}) P.sleep(0.5) for _, p in ipairs(A.ps()) do if p.pid == pid then print("threads", p.threads) end end P.kill(pid, 9) print(P.wait(pid))'
 threads	4
 ~ \d+\s+137

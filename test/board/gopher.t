@@ -14,7 +14,7 @@ $ nc -l 5200 < MENU > REQ & sleep 1; gopher -p gopher://127.0.0.1:5200/1/dir
 ~ \[TXT\] About\tgopher://127\.0\.0\.1/0/a\.txt
 ~ \[DIR\] Dir\tgopher://h\.org:7070/1/d
 
-$ sleep 1; od -An -tx1 REQ | tr -d '\n' | tr -s ' '
+$ lua /sd/tests/bt.lua wait-file REQ dir; od -An -tx1 REQ | tr -d '\n' | tr -s ' '
 ~ \s*2f 64 69 72 0*d 0*a\s*
 
 # --- text: dots unescaped, the dot line gone
@@ -30,7 +30,7 @@ $ nc -l 5202 < SRCH > REQ & sleep 1; gopher -p 'gopher://127.0.0.1:5202/7/s%09he
 ~ \[\d+\]
 ~  {7}Result
 
-$ sleep 1; od -An -tx1 REQ | tr -d '\n' | tr -s ' '
+$ lua /sd/tests/bt.lua wait-file REQ hello; od -An -tx1 REQ | tr -d '\n' | tr -s ' '
 ~ \s*2f 73 0*9 68 65 6c 6c 6f 0*d 0*a\s*
 
 # --- a binary comes out unchanged, whatever it holds
@@ -38,7 +38,7 @@ $ printf 'a\r\n.\r\n\000b\n' > BIN
 $ nc -l 5203 < BIN > REQ & sleep 1; gopher -p gopher://127.0.0.1:5203/9/b.bin > OUT
 ~ \[\d+\]
 
-$ sleep 1; od -An -tx1 OUT | tr -d '\n' | tr -s ' '
+$ lua /sd/tests/bt.lua wait-file OUT b; od -An -tx1 OUT | tr -d '\n' | tr -s ' '
 ~ \s*61 0*d 0*a 2e 0*d 0*a 0+ 62 0*a\s*
 
 # --- usage and errors

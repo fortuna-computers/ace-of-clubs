@@ -44,7 +44,7 @@ $ volume 1 2
 usage: volume [N|+N|-N|speaker [on|off]]
 ? 2
 $ volume 40
-$ sleep 2
+$ lua /sd/tests/bt.lua wait-file /sd/var/volume 40
 $ cat /sd/var/volume
 40
 $ volume 50
@@ -56,7 +56,7 @@ on
 $ volume speaker off
 $ volume speaker
 off
-$ sleep 2
+$ lua /sd/tests/bt.lua wait-file /sd/var/speaker off
 $ cat /sd/var/speaker
 off
 $ volume speaker on

@@ -208,6 +208,7 @@ $ date +%Y
 ~ 20[2-9][0-9]
 $ date
 ~ [A-Z][a-z]{2} [A-Z][a-z]{2} [ 0-9]\d \d\d:\d\d:\d\d \w+ 20\d\d
+# the sleep is the thing under test
 $ sleep 1; echo slept
 slept
 
@@ -300,6 +301,7 @@ $ sleep 30 & echo started
 started
 $ ps | grep -c ' sleep$'
 1
+# the sleep gives the killed process time to leave
 $ ps | grep ' sleep$' | cut -c1-5 | xargs kill; sleep 1; ps | grep ' run .* sleep$' | wc -l
 ~ \s*0
 $ kill -l | grep -c -x -e TERM -e KILL

@@ -28,6 +28,7 @@ ssh: connect to 127.0.0.1 port 1: Connection refused
 
 # --- a server that is not an SSH-2 server (plain junk lines before the version are
 # allowed by the RFC, so a server that says SSH-1 is the test)
+# nc -l has no ready signal
 $ printf 'SSH-1.5-old\r\n' | nc -l 5200 > /dev/null & sleep 1; ssh -p 5200 u@127.0.0.1 true
 ~ \[\d+\]
 ssh: not an SSH-2 server: SSH-1.5-old

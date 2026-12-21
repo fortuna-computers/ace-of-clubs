@@ -61,7 +61,7 @@ $ seq 1 50 | cat | cat | cat | cat | cat | cat | wc -l
 $ /sd/tests/count 2 > c1 & /sd/tests/count 2 > c2 &
 ~ \[\d+\]
 ~ \[\d+\]
-$ sleep 3; cat c1 c2
+$ lua /sd/tests/bt.lua -t 15 wait-file c1 2; lua /sd/tests/bt.lua -t 15 wait-file c2 2; cat c1 c2
 1
 2
 1
@@ -72,7 +72,7 @@ nested
 # --- jobs (kill() itself is checked by acetest)
 $ /sd/tests/count 30 > /dev/null &
 ~ \[\d+\]
-$ sleep 1; jobs
+$ jobs
 ~ \[\d+\] running  /sd/tests/count 30
 
 # --- reboot and halt exist (they run in test_destructive.py)

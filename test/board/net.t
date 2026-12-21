@@ -1,12 +1,13 @@
 # nc and host (task 8.4), on loopback: no Wi-Fi needed. A listener is started
-# in the background and given a second to come up.
+# in the background and given a second to come up (nc -l has no ready signal,
+# so the sleep 1 after each listener stays).
 % timeout 40
 
 # --- TCP, client to server (stdin EOF half-closes, the server ends)
 $ nc -l 5000 > F < /dev/null & sleep 1; echo hello | nc 127.0.0.1 5000
 ~ \[\d+\]
 
-$ sleep 1; cat F
+$ lua /sd/tests/bt.lua wait-file F hello; cat F
 hello
 
 # --- TCP, server to client
@@ -18,26 +19,27 @@ reply
 $ seq 1 12000 > BIG; nc -l 5002 > G < /dev/null & sleep 1; nc 127.0.0.1 5002 < BIG
 ~ \[\d+\]
 
-$ sleep 1; cmp BIG G
+$ lua /sd/tests/bt.lua wait-file G 12000; cmp BIG G
 ? 0
 
 # --- IPv6
 $ nc -6 -l 5005 > F6 < /dev/null & sleep 1; echo six | nc -6 ::1 5005
 ~ \[\d+\]
 
-$ sleep 1; cat F6
+$ lua /sd/tests/bt.lua wait-file F6 six; cat F6
 six
 
 # --- UDP
 $ nc -u -l -w 3 5003 > FU < /dev/null & sleep 1; echo hi | nc -u -w 1 127.0.0.1 5003
 ~ \[\d+\]
 
-$ sleep 3; cat FU
+$ lua /sd/tests/bt.lua wait-file FU hi; cat FU
 hi
 
 # --- -z: port checks
 $ nc -l -w 3 5004 < /dev/null & sleep 1; nc -z 127.0.0.1 5004
 ~ \[\d+\]
+# the sleep outlasts the listener's -w 3 timeout
 $ sleep 3; nc -z 127.0.0.1 5004
 ? 1
 $ nc -l -w 4 5006 < /dev/null & sleep 1; nc -zv 127.0.0.1 5005-5006

@@ -7,6 +7,7 @@ $ /sd/tests/polltest
 ...
 ~ polltest: \d+ passed, 0 failed
 
+# The sleep 1 below is the delay the poll must wait through.
 # --- a poll on stdin and a queue ends when the queue gets a message
 $ sh -c 'sleep 1; mq send /polltest via queue' & /sd/tests/polltest wait
 ~ \[\d+\]
@@ -14,9 +15,9 @@ waiting
 queue: via queue
 
 # --- mq recv on several queues: each message after its queue's name
-$ mq recv -c 2 /a /b > got & sleep 1
+$ mq recv -c 2 /a /b > got & lua /sd/tests/bt.lua wait-file /mq/b
 ~ \[\d+\]
-$ mq send /b to b; mq send /a to a; sleep 1; cat got
+$ mq send /b to b; mq send /a to a; lua /sd/tests/bt.lua wait-file got '/a: to a'; cat got
 /b: to b
 /a: to a
 $ mq recv -t 1 /x /y

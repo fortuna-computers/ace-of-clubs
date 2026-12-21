@@ -394,6 +394,8 @@ What the shell (3) needs from the kernel.
 - [x] 16.65e1 Sleeps to waits in `calc chip8 files frotz games geminiwin gopherwin help hexedit i2cgui ide imgview` (`test/board/*.t`); `bt.lua` gained `wait-window-prefix` and `wait-no-window-prefix` for titles with an unknown tail; the `nc -l` sleeps stay, commented; done 2026-12-20.
 - [x] 16.65e2 Sleeps to waits in `ftpwin game mail mdview news pixed rss scrsaver settings synth_app term weather web wificonf wiki` (`test/board/*.t`); logs of started programs are now `NAME.err`; the one-connection servers (`ftpserv -once`, `webserv.lua`, `nc -l`) keep a commented sleep, as do empty-log checks; scrsaver waits for the idle-minutes log line instead of 75 s; ftpwin.t's `export` fixed; weather.t now stops its WM; done 2026-12-20.
 - [x] 16.65e3 Sleeps to waits in `ftp.t` and `telnetd.t` (`test/board/`): `ftpserv.lua` got `-ready` (prints `# listening`), each case spawns it with `bt.lua spawn`, waits for that line and for the server to end; telnetd is started, waited for and stopped with `bt.lua`; `fetch.t` and `telnet.t` keep their `nc -l` sleeps, now commented (no ready signal; `nc -w` timeouts); done 2026-12-20.
+- [x] 16.65e4 Sleeps to waits in the remaining files (`test/board/`): `ipc.t`, `poll.t`, `httpd.t`, `programs.t`, `sh.t`, `audio.t`, `net.t`, `gopher.t` wait with `bt.lua wait-file` (queues, log lines, output files); every other kept sleep (`nc -l` listeners, timers, backoffs, timeouts under test) has a comment saying why; done 2026-12-20.
+- [x] 16.65 Faster, more precise board tests (a-e4 above; DECISIONS "Faster board tests (16.65)"); done 2026-12-20.
 
 ### 17. Internet
 

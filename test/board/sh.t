@@ -199,9 +199,10 @@ $ alias 'bad name=x'
 # --- background jobs
 $ /sd/tests/count 1 > bg.out &
 ~ \[[0-9]+\]
-$ sleep 2; cat bg.out
+$ lua /sd/tests/bt.lua wait-file bg.out 1; cat bg.out
 1
 
+# timing under test: the job must outlive the prompt
 $ sh -c 'sleep 1 | nosuchprog & sleep 2'
 ...
 ~ \[[0-9]+\] exit 127  sleep 1 \| nosuchprog

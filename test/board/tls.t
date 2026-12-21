@@ -11,6 +11,7 @@ $ /sd/tests/tlstest
 
 # --- fetch: a server that is not TLS
 $ printf 'HTTP/1.0 200 OK\r\n\r\nplain\n' > R
+# nc -l has no ready signal: the sleeps after each listener stay.
 $ nc -l 8443 < R > Q & sleep 1; fetch https://127.0.0.1:8443/
 ~ \[\d+\]
 ~ fetch: 127\.0\.0\.1: TLS: .+

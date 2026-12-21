@@ -22,7 +22,7 @@ $ lua -e 'for i = 1, 2048 do io.write(string.format("%031d\n", i)) end' > /sd/tm
 
 # --- start
 $ lua -e 'P=require("posix") f=P.open("/sd/tmp/bt-httpd/LOG","w") pid=P.spawn({"/sys/sh/httpd","-p","8080"},{stderr=f}) io.open("/sd/tmp/bt-httpd/PID","w"):write(pid):close()'
-$ sleep 1; cat /sd/tmp/bt-httpd/LOG
+$ lua /sd/tests/bt.lua wait-file /sd/tmp/bt-httpd/LOG listening; cat /sd/tmp/bt-httpd/LOG
 httpd: listening on port 8080
 
 # --- GET a file, HEAD
@@ -185,6 +185,7 @@ $ ls /sd/tmp/bt-httpd | grep -c part
 ? 1
 
 # --- a request head not complete 10 s after connecting: closed (16.23)
+# the 12 s idle connection is the server's timeout under test
 $ lua -e 'io.write("GET /sd HTTP/1.1\r\n") io.flush() require("posix").sleep(12)' | nc -w 15 127.0.0.1 8080
 $ grep -c 'request head not complete in 10 s, closed' /sd/tmp/bt-httpd/LOG
 1

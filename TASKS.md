@@ -39,8 +39,6 @@ Tasks not yet implemented. Planned: ✅ when a plan file exists. When a task is 
 | &nbsp;&nbsp;&nbsp;16.8c Remove the garbling workarounds once two full battery runs after the fix (16.8d or 16.8b) are clean: `ftpwin.t`'s `h.lua` and the short-line rule, `test_kshell.py`'s Wi-Fi-off run, the garbling note in `doc/user/oddities.md`, OPEN_QUESTIONS "UART garbling and the shared GPIO44" (the runner's echo-check stays). After whichever of 16.8d/16.8b ends the garbling. |  | S |  |
 | &nbsp;&nbsp;&nbsp;16.8e Last fallback, only if 16.8d and 16.8b leave garbling: the runner's sh channel on the native USB port (fix the debug USB's lost bytes, keep the UART terminal tests on the UART). Not planned. |  |  |  |
 | 16.64 Settings Memory page (9.28b): when the page refreshes by itself, it overwrites the bar labels (Andre, 2026-12-19). Decisions: settings.md "Stacked bar erases its text (16.64)". | plan: settings-memory-labels | S |  |
-| 16.65 Faster, more precise board tests: reset only when dirty, cut card cascades, measure, wait for conditions instead of fixed sleeps (DECISIONS "Faster board tests (16.65)"). Split below. | ✅ | a: S, b: S, c: S, d: M, e1: M, e2: M, e3: M, e4: M | — |
-| &nbsp;&nbsp;&nbsp;16.65e4 Sleeps to waits: the remaining files. | plan: board-waits | M | Sonnet |
 
 
 

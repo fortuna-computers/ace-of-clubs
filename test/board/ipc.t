@@ -16,14 +16,14 @@ mq: /nobody: no one holds it: No such file or directory
 ? 1
 
 # --- a queue lives while someone holds it: here the background receiver
-$ mq recv -c 2 /bt > got & sleep 1
+$ mq recv -c 2 /bt > got & lua /sd/tests/bt.lua wait-file /mq/bt
 ~ \[\d+\]
 $ ls /mq
 bt
 init
 $ mq info /bt
 /bt: 0 of 10 messages waiting, up to 1024 bytes each
-$ mq send /bt hello queue; echo line two | mq send /bt; sleep 1
+$ mq send /bt hello queue; echo line two | mq send /bt; lua /sd/tests/bt.lua wait-file got 'line two'
 $ cat got
 hello queue
 line two
@@ -31,7 +31,7 @@ $ ls /mq
 init
 
 # --- sizes asked at creation, a message too big, a timeout
-$ mq recv -m 2 -s 8 /small > got & sleep 1; mq send /small 123456789; echo $?; mq send /small 12345678; sleep 1
+$ mq recv -m 2 -s 8 /small > got & lua /sd/tests/bt.lua wait-file /mq/small; mq send /small 123456789; echo $?; mq send /small 12345678; lua /sd/tests/bt.lua wait-file got 12345678
 ~ \[\d+\]
 mq: /small: message over 8 bytes
 1
@@ -42,6 +42,7 @@ mq: /bt: timed out
 ? 1
 
 # --- a receiver blocked forever ends on kill, and its queue goes with it
+# the 0.5 s is how long the receiver gets to create its queue
 $ lua -e 'P = require("posix") pid = P.spawn({"/sys/sh/mq", "recv", "/stuck"}) P.sleep(0.5) print(P.stat("/mq/stuck") ~= nil) P.kill(pid, 15) print(P.wait(pid)) print(P.stat("/mq/stuck"))'
 true
 ~ \d+\s+143

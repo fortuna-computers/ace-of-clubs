@@ -15,6 +15,7 @@ needs.
 - **Unattended queue**: `.claude/UNATTENDED_QUEUE.md` (items from `.claude/NEXT.txt`, report `.claude/QUEUE_REPORT.md`). Skipped items leave stashes named `queue: <item> skipped` (`git stash list`).
 
 ## Next
+- 18.16.6 done 2026-12-21: `ui_view_set_image_data` converts pictures on the view's worker (mail, mdview, Help); 18.16.7 does the other programs. Open: the worker's 32 KB stack not tried with huge images (OPEN_QUESTIONS "Wiki pictures and view loading").
 - **Run `/test`**: the full battery has not run since 18.16.5c and 17.15e's kernel change (`f4218468`: 32 fds per process, 24 sockets, 12 TLS sessions).
 - 17.15e done 2026-12-21: `wiki` shows pictures (`modules/apps/wiki.md`). Open: the view's 192 KB picture budget, counting open sockets (OPEN_QUESTIONS "Wiki pictures and view loading").
 - Async HTML (18.16.5a-c, done 2026-12-20): `ui_view_load_html` lays pages out on a worker thread (`UI_LOADED`); mail, wiki and web use it (`modules/apps/document.md`).

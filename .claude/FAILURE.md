@@ -1,19 +1,29 @@
-# Failures
+# Test failures
 
-2026-12-20, full battery at 032bb677 (tree clean, unattended `/dev` run). Host `make test` ok; `make examples-test` ok (34 C, 30 Lua, 3 Teal).
+Run 2026-12-21 at commit 8a3352da (TEST session).
 
-Board: 2079 passed, 11 failed, 1 skipped (2161 s; graphics card: yes, 34x91; 138 typed lines came back garbled and were retyped). Failing files rerun once (git gopherwin mail telnetd test_git_net weather): 184 passed, 8 failed.
+## Host and examples
+- `make test`: passed (1 test ran, the rest up to date; teal-check, refs and build checks passed).
+- `make examples-test` (with `source load-esp32.sh`): 34 C, 30 Lua, 3 Teal checked, 0 failed.
+  Without the toolchain loaded the C blocks are skipped (0 C checked).
 
-## Flakes (passed on rerun)
-- git.t:9 `git init a`: the board rebooted, `assert failed: block_next tlsf_block_functions.h:161 (!block_is_last(block))` (heap corruption; a gputest process faulted StoreProhibited just before). Passed on rerun. Probably the open "Git" memory-corruption note (OPEN_QUESTIONS "Git"); not reproduced, so no fix attempted.
-- test_git_net.py test_clone_depth_1: board rebooted (TG1WDT_SYS_RST, task watchdog). Passed on rerun; same family as git.t above.
-- telnetd.t:57: `sh: echo: Not enough space` (out of memory) after 40 s timeout. Passed on rerun; earlier battery (344c1b6e) failed here the same way: low memory near the end of the run, see `memwatch` / plan `ram-hunt` (16.52).
-- gopherwin.t:62: sh's echo wrong 5 times (UART garbling). Passed on rerun.
+## Board battery
+First full run: 2080 passed, 9 failed, 3 skipped in 2082 s. Test mode turned off at the end.
 
-## UART garbling (not a code defect; TASKS 16.8, Andre's call on hardware)
-- mail.t:45/57 (first run) and mail.t:29 (rerun), weather.t:51/52/69/89/90 (first run) and weather.t:49 (rerun): "sh's echo of the typed line was wrong 5 times"; `out/uart.log` shows flipped bytes in the echoed line (e.g. `grep -c /\.in 0,'`, `_BT"�G_`). The typed `stop`/`wait-no-window` line never runs, so the Mail/Weather windows stay open and the following checks (`wm list`, `wait-no-window`) fail as a cascade. The runner's five retypes were all garbled each time (Wi-Fi is on in these files); nothing to fix in the files or the kernel.
+Rerun once of the five files with failures (`audio git git_net telnetd ssh`): 120 passed, 1 failed.
 
-## Not reproduced as failures this time
-- The previous report's chip8.t:99, frotz.t:58, ftpwin.t:70, scrsaver.t:12, threads.t:6, test_gemini.py, test_vi.py all passed in this run.
+| Test | First run | Rerun | Verdict |
+|---|---|---|---|
+| audio.t:59, :60 | `wait-file /sd/var/speaker off` timed out after 10 s; `cat` mismatch | passed | flake |
+| git.t:9 `git init a` | board rebooted: `gputest faulted: StoreProhibited ... address 0x00000000` | passed | flake, but a kernel fault (see below) |
+| test_git_net.py `test_clone_depth_1` | output garbled, ended in "Illegal instruction" | passed | flake |
+| test_ssh.py (3 tests) | timeout/mismatch: "Host key verification failed", known_hosts line for 192.168.4.30:2222 changed | passed | flake (state-dependent known_hosts) |
+| telnetd.t:57 `sleep 6 \| telnet ...` | timeout 40 s; `telnet: Not enough space` | passed | flake |
+| telnetd.t:60 `telnet ... \| grep -c 'too many sessions'` | timeout 40 s; `grep: Not enough space` | mismatch: expected 1, got `sh: grep: Not enough space` (exit 126) | **real failure**, reproduced twice |
 
-No real failure was found, so no fix was committed. Test mode is off (`make board-test-off` ran by itself, "test mode off (try 1)").
+## Notes
+- **telnetd.t:60, real failure**: both runs fail with "Not enough space" when the shell starts `grep`, so the board is short of memory late in the battery (the known 16.52 issue, see STATUS "Low memory late in a battery"). Not a logic error in telnetd; the memory problem is what the test hits.
+- **git.t:9 kernel fault**: the first run had a `gputest` StoreProhibited at address 0 that rebooted the board. The rerun passed, so it counts as a flake, but it is a kernel-level fault and matches the "Git memory corruption" note in STATUS. Worth a look if it returns.
+- **test_ssh.py**: the three failures are all about the board's known_hosts state after an earlier test changed the key; they pass on a clean rerun.
+- Other warnings in the first run (not failures): programs.t, ramdisk.t and sshd.t left processes; ftpwin, httpd, ide, ui, wifi and test_kshell changed settings (these are the battery's own warnings).
+- Skips: test_destructive.py (needs `--destructive`), test_gemini.py test_success and test_ssh.py test_unknown_key_answered_no (the board does not reach this PC at 192.168.4.30).

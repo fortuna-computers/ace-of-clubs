@@ -48,6 +48,7 @@ Tasks not yet implemented. Planned: ✅ when a plan file exists. When a task is 
 | &nbsp;&nbsp;&nbsp;16.67d `doc/developer/gui`, `ace`, `posix` (~5,000 lines), same rules as 16.67, facts checked against the code. |  | M | Sonnet |
 | &nbsp;&nbsp;&nbsp;16.67e `doc/developer/examples`, the top-level pages of `doc/developer` and `doc/` (README landing page, ~4,600 lines), same rules as 16.67, facts checked against the code; last, so the landing page lists what a-d left. |  | M | Sonnet |
 | 16.68 Fix the letter "Z" in the graphics card (Andre's own task, by hand, graphics-card repo). | | | |
+| 16.69 Attach to the running board from the PC without resetting it (Andre, 2026-12-21): a small script (from `test/board/run.py`'s serial code) that opens the UART leaving DTR/RTS as the OS sets them (deasserting them one at a time trips the DevKit's auto-reset: EN low resets, GPIO0 low enters kshell), runs sh or kshell commands (`ps`, `heap`, `tasks`) and prints their output; so a session can inspect a live fault such as 16.52 without losing it. Check first that open and close both leave the board running. A new tool: Andre approved the task, the design is for PLAN. |  | S |  |
 
 
 
@@ -80,7 +81,7 @@ Bugs Andre reports one by one, grouped by application: an application is a row `
 | &nbsp;&nbsp;&nbsp;18.9.3 Frotz: after a game opens, clicking Theme... reboots the computer (Andre, 2026-12-21). | | | |
 | 18.11 Wikipedia | | | — |
 | &nbsp;&nbsp;&nbsp;18.11.2 Loading "United States" in `wiki` shows "response is not JSON" (Andre, 2026-12-21). | | | |
-| &nbsp;&nbsp;&nbsp;18.11.3 After using some programs, every article `wiki` opens shows "Out of memory" (Andre, 2026-12-21). Also seen system-wide: `cpm` fails with "Not enough space" (ENOMEM) while only init, sh and wm run, so likely a kernel/wm leak or fragmentation. Notes: TASK_NOTES 18.11.3. | | | |
+| &nbsp;&nbsp;&nbsp;18.11.3 After using some programs, every article `wiki` opens shows "Out of memory" (Andre, 2026-12-21). Also seen system-wide: `cpm` fails with "Not enough space" (ENOMEM) while only init, sh and wm run, so likely a kernel/wm leak or fragmentation. Probably the same bug as 16.52. Notes: TASK_NOTES 18.11.3. | | | |
 | 18.12 Web browser | | | — |
 | &nbsp;&nbsp;&nbsp;18.12.2 HTML entities are not decoded: `&nbsp` shows as written in pages such as http://textfiles.com (Andre, 2026-12-21). | | | |
 | 18.13 RSS reader | | | — |

@@ -5,10 +5,6 @@ The roadmap: milestones in a rough logical order. `→ needs` marks a dependency
 
 Keep rows short (one or two lines: what, plan file, dependency). History, settled points and open questions go in the plan, the module file or `.claude/TASK_NOTES.md` (long original row texts, by task number; not read at session start).
 
-Suggested path: `1 → 2 → 3 → 4 → 5 → 6 → 7 → 8 → 9`. 10 and 11 fit anywhere (11 waits for the audio kit); 13 follows 3.
-kshell is frozen (DECISIONS 2026-12-05): bug fixes and only the small hooks other tasks need; anything that would grow it goes to the shell (3).
-Decisions that need a full interview when reached: **9.0.3** (GUI IPC; interviewed and planned 2026-12-07).
-
 # Part 1: Open tasks
 
 Tasks not yet implemented. Planned: ✅ when a plan file exists. When a task is implemented, move its row to Part 2 (same section heading). Model: the recommended model to develop the task with: Opus for L effort or hard cores (protocols, crypto, kernel and WM state), Sonnet for most M and S work with a UI or a widget, Haiku for small S glue, docs and data; `—` for groups and finished parts.
@@ -53,8 +49,6 @@ Tasks not yet implemented. Planned: ✅ when a plan file exists. When a task is 
 
 
 ### 17. Internet
-
-Every GUI program here goes in the Start menu's `[Internet]` submenu (gui.md, "Start menu `[Internet]`").
 
 | Task | Planned | Effort | Model |
 |---|:-:|---|---|

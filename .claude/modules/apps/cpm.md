@@ -86,6 +86,14 @@ Behavior: `doc/user/apps/shell/cpm.md` (written by 14.26b).
   PC-era ports draw with CP437 block graphics, which turned into `[`, `]`, `^`. Rejected: a `-8`
   option (easy to forget), patching `SARGON.COM` to 7-bit pieces. BDOS 230 still sets 7-bit output.
 
+- **2026-12-22, CP/M speed limit (18.8.6).** (Andre, planning interview.) Games run too fast, so
+  `cpm -m MHZ` limits the speed (RunCPM's own limiter) and the Start menu gets `CP/M (slow)`
+  (`-m 2`) beside `CP/M`; CP/M stays in `term`. A number rather than a slow flag, so a
+  `/sd/etc/start.menu` line can pick another speed. Rejected (Andre's idea replaced them): a GUI
+  app `/sys/wm/cpm` with menus, either driving `cpm` on a pty over a control pipe or with the
+  emulator linked in: a new program and interface to change one number. Given up: changing speed
+  while a game runs.
+
 ## Open
 
 - A `cpm` killed from outside (`kill`) leaves the terminal raw (no handlers to restore it);

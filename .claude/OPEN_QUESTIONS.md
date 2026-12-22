@@ -333,3 +333,6 @@ Provisional choices made in code or tests, waiting for a decision.
 - **CatChum started from E: does not find `CATCHUM.DAT`** ("CatChum not configured", "Unable to link to CATCONF.COM"): the retry in `_ace_open` (previous section) does not cover how it looks for it. Started from D: it runs (docs say so). Andre's call on the emulator.
 - **Ladder writes high scores to `LADDER.DAT` on read-only D:** after a game; not tried.
 
+
+## CP/M slow speed (18.8.6)
+- Provisional: the Start menu's `CP/M (slow)` runs `cpm -m 2` (`programs/etc/start.menu`), about half of flat out, not yet tried with CatChum. `-m` takes 1 to 20.

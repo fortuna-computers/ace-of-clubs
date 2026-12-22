@@ -54,7 +54,6 @@ Bugs Andre reports one by one, grouped by application: an application is a row `
 | 18.12 Web browser | | | — |
 | 18.13 RSS reader | | | — |
 | 18.16 Mail | | | — |
-| &nbsp;&nbsp;&nbsp;18.16.8 Mail and Usenet show a stray `\` after the last header line (Subject). | ✅ plan: screenshot-bugs | S | Haiku |
 | &nbsp;&nbsp;&nbsp;18.16.9 A message stuck on "Loading...": the app asked the server for message 0 (seen once, cause unknown). Investigate, at most 1 hour. Last of the plan. | ✅ plan: screenshot-bugs | S | Opus |
 | 18.19 Window manager | | | — |
 | &nbsp;&nbsp;&nbsp;18.19.1 Wide windows open partly off the screen: the WM moves a new window to fit; `ftpwin` and `frotz` limit their size. | ✅ plan: screenshot-bugs | S | Sonnet |

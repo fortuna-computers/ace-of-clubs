@@ -71,7 +71,8 @@ int main(void)
     CHECK(t != NULL);
     CHECK(strstr(t, "**From:** Jos\xc3\xa9 <j@x\\.org>") == NULL);        // < must be escaped
     CHECK(strstr(t, "**From:** Jos\xc3\xa9 \\<j\\@x\\.org\\>\\\n") != NULL);
-    CHECK(strstr(t, "**Subject:** Re\\: \\[a\\] 1\\.\\\n") != NULL);
+    CHECK(strstr(t, "**Subject:** Re\\: \\[a\\] 1\\.\n\n---\n") != NULL);
+    CHECK(strstr(t, "**Date:** Mon\\, 1 Jan 2024 10\\:00\\:00 \\+0000\\\n**Subject:**") != NULL);
     CHECK(strstr(t, "\n---\n") != NULL);
     CHECK(strstr(t, "\\* hello\\_world\\\nsecond\n\nnew para\n") != NULL);
     CHECK(strstr(t, "**To:**") == NULL);
@@ -146,6 +147,14 @@ int main(void)
         free(x);
         x = body_render(hd, strlen(hd), atts, na, "hi");
         CHECK(x != NULL && strstr(x, "**Attachments:** [image\\/png (1 KB)](mail:save:0), [") != NULL);
+        CHECK(x != NULL && strstr(x, "\\\n**Attachments:**") != NULL && strstr(x, ")\n\n---\n") != NULL);
+        free(x);
+        x = body_render(NULL, 0, atts, na, "hi");   // attachments only: no break at all
+        CHECK(x != NULL && strncmp(x, "**Attachments:**", 16) == 0 && strstr(x, ")\n\n---\n") != NULL);
+        free(x);
+        const char *one = "Subject: s\r\n\r\n";   // one header only
+        x = body_render(one, strlen(one), NULL, 0, "hi");
+        CHECK(x != NULL && strcmp(x, "**Subject:** s\n\n---\n\nhi") == 0);
         free(x);
         uint8_t *bin;
         size_t bn;

@@ -294,16 +294,24 @@ static void size_text(const body_att_t *a, char *out, size_t size)
         snprintf(out, size, "%lu KB", (n + 1023) >> 10);
 }
 
+// A hard break goes between two lines of the header block, never after the last one:
+// at the end of a paragraph Markdown shows the backslash itself.
+static void break_line(out_t *o)
+{
+    if (o->len > 0)
+        puts_(o, "\\\n");
+}
+
 static void header_line(out_t *o, const char *hdrs, size_t hlen, const char *name)
 {
     char val[1024];
     if (!header_value(hdrs, hlen, name, val, sizeof val))
         return;
+    break_line(o);
     puts_(o, "**");
     puts_(o, name);
     puts_(o, ":** ");
     escape(o, val, strlen(val));
-    puts_(o, "\\\n");
 }
 
 char *body_render(const char *hdrs, size_t hlen, const body_att_t *atts, size_t natts, const char *text)
@@ -314,6 +322,7 @@ char *body_render(const char *hdrs, size_t hlen, const body_att_t *atts, size_t 
             header_line(&o, hdrs, hlen, HEADERS[i]);
     }
     if (natts > 0) {
+        break_line(&o);
         puts_(&o, "**Attachments:** ");
         for (size_t i = 0; i < natts; i++) {
             char sz[24], num[24];
@@ -327,7 +336,6 @@ char *body_render(const char *hdrs, size_t hlen, const body_att_t *atts, size_t 
             puts_(&o, num);
             puts_(&o, ")");
         }
-        puts_(&o, "\\\n");
     }
     if (hdrs != NULL || natts > 0)
         puts_(&o, "\n\n---\n\n");

@@ -393,17 +393,19 @@ char *article_render(const char *raw, size_t len)
         if (mime_header_get(raw, hl, HEADERS[i], v, sizeof v) <= 0)
             continue;
         mime_decode_words(v, d, sizeof d);
+        if (o.len > 0)   // a hard break between lines, never after the last: Markdown would show it
+            puts_(&o, "\\\n");
         puts_(&o, "**");
         puts_(&o, HEADERS[i]);
         puts_(&o, ":** ");
         escape(&o, d, strlen(d));
-        puts_(&o, "\\\n");
     }
     if (natt > 0) {
         char note[64];
         snprintf(note, sizeof note, "[%zu attachment%s not shown]", natt, natt == 1 ? "" : "s");
+        if (o.len > 0)
+            puts_(&o, "\\\n");
         escape(&o, note, strlen(note));
-        puts_(&o, "\\\n");
     }
     puts_(&o, "\n\n---\n\n");
     size_t n = strlen(text);

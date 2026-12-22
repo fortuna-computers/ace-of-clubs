@@ -100,7 +100,7 @@ int main(void)
     CHECK(t != NULL);
     CHECK(strstr(t, "**From:** Jos\xc3\xa9 \\<j\\@x\\.org\\>\\\n") != NULL);
     CHECK(strstr(t, "**Newsgroups:** a\\.b\\,c\\.d\\\n") != NULL);
-    CHECK(strstr(t, "**Subject:** Re\\: \\[a\\] 1\\.\\\n") != NULL);
+    CHECK(strstr(t, "**Subject:** Re\\: \\[a\\] 1\\.\n\n---\n") != NULL);
     CHECK(strstr(t, "Message") == NULL);
     CHECK(strstr(t, "\n---\n") != NULL);
     CHECK(strstr(t, "\\* hello\\_world\\\n1\\. item\n\n") != NULL);
@@ -110,7 +110,7 @@ int main(void)
     // attachments note, singular and plural
     raw = "Content-Type: multipart/mixed; boundary=B\n\n--B\n\nt\n--B\nContent-Type: image/png\n\nx\n--B--\n";
     t = article_render(raw, strlen(raw));
-    CHECK(t != NULL && strstr(t, "\\[1 attachment not shown\\]") != NULL);
+    CHECK(t != NULL && strstr(t, "\\[1 attachment not shown\\]\n\n---\n") != NULL);
     free(t);
 
     // a long article is cut with a note

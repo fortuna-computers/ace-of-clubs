@@ -6,16 +6,21 @@ Ace of Clubs is a homemade computer I designed based on an ESP32-S3. It includes
 
 ![Ace of Clubs board](img/ace-of-clubs.jpg)
 
-It's composed of the following parts:
+## Parts
 
 | Part | What |
 |------|------|
-| **Hardware** | Powered by 5V, 640x480 16 color VGA GPU, SD Card storage, Audio + Speaker, USB Keyboard and Mouse, RTC (clock) and External I2C |
-| **Operating system kernel** | |
-| **Graphical applications** | |
-| **Internet applications** | |
-| **Self-hosted programming** | |
-| **Emulators** | |
+| **Hardware** | Powered by 5V, 640x480 16 color VGA GPU, SD Card storage, Wi-Fi, Audio + Speaker, USB Keyboard and Mouse, RTC (clock) and External I2C |
+| **CPU and memory** | ESP32-S3-DevKitC-1 N16R8: two Xtensa cores at 240 MHz, 512 KB SRAM + 8 MB PSRAM, 16 MB flash |
+| **Operating system kernel** | OS built on top of FreeRTOS, support to multiprocessing, threads, shared libraries, IPC, TCP/IP, standard library reminescent of Unix |
+| **Graphical applications** | Window Manager, Terminal, Calculator, Notepad, File Manager, Music Player, Synthesizer, Image Viewer, Pixel Editor, Hex Editor, I2C Bus |
+| **Internet applications** | Simple Web Browser, E-mail, FTP, RSS Reader, Gopher, Gemini, Wikipedia, Weather, News, Usenet |
+| **Self-hosted programming** | Runs programs in Lua and Teal, a IDE for these programming languages is included |
+| **Emulators** | CP/M (including multiple applications), Frotz (text-based adventure), CHIP-8 |
+
+All of this is available on the firmware. New applications can be installed on the SD card.
+
+The following things are missing and I hope to implement them some day: proportional fonts, a self-hosted C compiler and compilation tools (make, etc), DOOM, more low-level networking tools, package management, a music tracker.
 
 ## Documentation
 

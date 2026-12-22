@@ -35,6 +35,7 @@ Tasks not yet implemented. Planned: ✅ when a plan file exists. When a task is 
 | &nbsp;&nbsp;&nbsp;16.8e Last fallback, only if 16.8d and 16.8b leave garbling: the runner's sh channel on the native USB port (fix the debug USB's lost bytes, keep the UART terminal tests on the UART). Not planned. |  |  |  |
 | 16.66 Full board battery in 10 minutes (DECISIONS "Battery in 10 minutes (16.66)"). Measure first; the rest is planned from the numbers. |  |  |  |
 | 16.68 Fix the letter "Z" in the graphics card (Andre's own task, by hand, graphics-card repo). | | | |
+| 16.72 `make` crashes on any SDK program with `ACE_USES` (endless recursion in `sdk/ace.mk`'s library lookup). | ✅ plan: screenshot-bugs | S | Haiku |
 
 
 
@@ -54,6 +55,12 @@ Bugs Andre reports one by one, grouped by application: an application is a row `
 | 18.12 Web browser | | | — |
 | 18.13 RSS reader | | | — |
 | 18.16 Mail | | | — |
+| &nbsp;&nbsp;&nbsp;18.16.8 Mail and Usenet show a stray `\` after the last header line (Subject). | ✅ plan: screenshot-bugs | S | Haiku |
+| &nbsp;&nbsp;&nbsp;18.16.9 A message stuck on "Loading...": the app asked the server for message 0 (seen once, cause unknown). Investigate, at most 1 hour. Last of the plan. | ✅ plan: screenshot-bugs | S | Opus |
+| 18.19 Window manager | | | — |
+| &nbsp;&nbsp;&nbsp;18.19.1 Wide windows open partly off the screen: the WM moves a new window to fit; `ftpwin` and `frotz` limit their size. | ✅ plan: screenshot-bugs | S | Sonnet |
+| 18.20 I2C | | | — |
+| &nbsp;&nbsp;&nbsp;18.20.1 `i2c scan` lists devices that aren't there: measure, then decide each address by majority. | ✅ plan: screenshot-bugs | S | Sonnet |
 
 
 # Far future

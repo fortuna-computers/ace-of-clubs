@@ -3,6 +3,7 @@
 Provisional choices made in code or tests, waiting for a decision.
 
 - **I2C details (task 10.1).** `ace_i2c_scan` lists the kernel's own devices too (0x68), only transfers to them are refused; a transfer is capped at 1024 bytes each way (EINVAL); a NACK and no device both give ENXIO; the timeout is twice the bits' time plus 50 ms; programs' buffers go straight to ESP-IDF (no copy into internal RAM). Lives in `kernel/proc/proc_ace_i2c.c`, `kernel/drivers/i2c/i2c.c`, `sdk/include/ace/i2c.h`; test `test/board/i2c.t`.
+- **I2C scan votes (18.20.1).** 3 of up to 5 probes make a device. Provisional: change them if the measured scans say so. Will live in `kernel/proc/proc_ace_i2c.c`.
 
 - **CR LF from the terminal.** CR and LF each end a line, so a terminal that sends CR LF produces an extra empty line (same as Linux). Alternative: ignore LF right after CR. Lives in `kernel/drivers/tty/tty_ldisc.c` (`canonical_input`), test `test_cr_and_lf_both_end_a_line`.
 - **GPT cards are not read.** A GPT card shows as one non-FAT slot (type EE). Lives in `kernel/fs/fs_mbr.c`, test `test_non_fat_slots_are_skipped`.

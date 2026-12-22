@@ -78,3 +78,13 @@ text articles of Usenet newsgroups over NNTP (RFC 3977), on the NNTP client `sdk
   fixed top level and downloads thousands of lines on every opening. The network thread saves the
   file, so a download outlives the dialog; the pattern field is a local substring Filter. A tree of
   subscribed groups in the main window was turned down (no help finding groups).
+- **2026-12-22, Usenet major hierarchies (17.20f).** (Andre.) The top level of Subscribe lists the
+  major hierarchies first, then a separator row, then the rest alphabetically, because a real
+  server has hundreds of small and regional hierarchies that bury the useful ones. Major is the
+  `[usenet] major` key (names separated by spaces or commas, in the order shown; set but empty:
+  no major section), default the Big 8 plus `alt` (`comp humanities misc news rec sci soc talk
+  alt`); a key rather than a fixed list so a regional reader can add e.g. `de`; turned down: a
+  fixed list only, and "the N largest hierarchies" (depends on the server, promotes dead ones).
+  Only the top level is split; only top-level names count; exact, case-sensitive match. The
+  separator is a plain tree row that is not a group; it shows only when both sides have rows.
+  No field in Options (`config set` only).

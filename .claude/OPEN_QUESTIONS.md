@@ -326,6 +326,7 @@ Provisional choices made in code or tests, waiting for a decision.
 ## Usenet and NNTP (17.20)
 - **Port 563 is implicit TLS for every `mail_conn` user.** `doc/developer/lib-mail.md`'s IMAP and SMTP paragraphs still say "any other port is plain"; an IMAP or SMTP server on 563 would now start with TLS (unlikely). Provisional: leave it; fix the paragraphs when `lib-mail.md` is next touched (`mconn_implicit_tls`, `sdk/mail/mail_conn.c`).
 - **Quoted lines render as `>> text`** (no space between markers). Fine for `ui_view`; not checked on the card (`programs/wm/usenet/article.c`).
+- **Group tree on a real server (17.20e).** Download time and size of a full list unknown; on the board with 40,000 fake groups reading the saved list took 1.8 s, opening 8,000 children 0.47 s, filtering 0.64 s. Provisional: whole list in memory (one buffer plus a pointer per name); `OPEN_ALL_MAX` 100 (a filter with fewer matches opens every branch). Check against a real list (~100k groups?) for RAM (`programs/wm/usenet/grouplist.c`, `usenet_sub.c`).
 - **`usenet`'s 40 KB stack and peak heap are not measured**; the whole reading flow and posting against a real server are hand checks (COVERAGE).
 
 ## CP/M games on the ROM drives (18.8.2a)

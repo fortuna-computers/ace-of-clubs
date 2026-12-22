@@ -2,6 +2,10 @@
 
 Ace of Clubs is a homemade computer I designed based on an ESP32-S3. It includes a custom operating system that runs in the firmware.
 
+![Ace of Clubs running on a monitor](img/ace-of-clubs-monitor.jpg)
+
+![Ace of Clubs board](img/ace-of-clubs.jpg)
+
 It's composed of the following parts:
 
 | Part | What |

@@ -13,7 +13,7 @@ Ace of Clubs is a homemade computer I designed based on an ESP32-S3. It includes
 | **Hardware** | Powered by 5V USB, [640x480 16 color VGA GPU](https://github.com/fortuna-computers/fortuna-graphics-card), SD Card storage, Wi-Fi, Audio + Speaker, USB Keyboard and Mouse, RTC (clock) and External I2C |
 | **CPU and memory** | [ESP32-S3-DevKitC-1 N16R8](https://docs.espressif.com/projects/esp-dev-kits/en/latest/esp32s3/esp32-s3-devkitc-1/user_guide_v1.1.html): two Xtensa cores at 240 MHz, 512 KB SRAM + 8 MB PSRAM, 16 MB flash |
 | **Operating system kernel** | OS built on top of FreeRTOS, supports multiprocessing, threads, shared libraries, IPC, TCP/IP, and a standard library reminiscent of Unix |
-| **Graphical applications** | [Window Manager](img/desktop.png), Terminal, Calculator, Notepad, File Manager, Music Player, Synthesizer, Image Viewer, Pixel Editor, Hex Editor, I2C Bus |
+| **Graphical applications** | [Window Manager](https://raw.githubusercontent.com/fortuna-computers/ace-of-clubs/refs/heads/master/img/desktop.png), Terminal, Calculator, Notepad, File Manager, Music Player, Synthesizer, Image Viewer, Pixel Editor, Hex Editor, I2C Bus |
 | **Internet applications** | Simple Web Browser, E-mail, FTP, RSS Reader, Gopher, Gemini, Wikipedia, Weather, News, Usenet |
 | **Self-hosted programming** | Runs programs in Lua and Teal, a IDE for these programming languages is included |
 | **Emulators** | CP/M (including multiple applications), Frotz (text-based adventure), CHIP-8 |

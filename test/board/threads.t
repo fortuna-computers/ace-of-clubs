@@ -27,3 +27,12 @@ $ lua -e 'P = require("posix") A = require("ace") pid = P.spawn({"/sd/tests/thre
 threads	4
 ~ \d+\s+137
 $ lua -e 'for _, p in ipairs(require("ace").ps()) do if p.name == "threadtest" then print("left", p.pid) end end'
+
+# Internal RAM full (16.52): three processes of 7 threads with 16 KB stacks
+# need more internal RAM than the chip has. The stacks that don't fit go to
+# PSRAM, so every thread starts, and so does a program started meanwhile.
+$ lua -e 'P = require("posix") t = {} for i = 1, 3 do t[i] = P.spawn({"/sd/tests/threadtest", "fill", "7", "3"}) end P.sleep(1) q = P.spawn({"/sys/sh/true"}) print("true", select(2, P.wait(q))) for i = 1, 3 do print("fill", select(2, P.wait(t[i]))) end'
+true	0
+fill	0
+fill	0
+fill	0

@@ -4,7 +4,7 @@
 
 | Memory | Size | Holds |
 |---|---|---|
-| Internal RAM | about 512 KB | the kernel, drivers, FreeRTOS, task stacks up to 16 KB, `ace_malloc_fast` blocks |
+| Internal RAM | about 512 KB | the kernel, drivers, FreeRTOS, task stacks up to 16 KB (while there is room), `ace_malloc_fast` blocks |
 | PSRAM | 8 MB (octal) | programs (code and data), their `malloc` blocks, pipe buffers, larger stacks, the RAM drive `/tmp` (1 MB by default, up to 4 MB, owned by the kernel) |
 | Flash | 16 MB | the firmware, the `/sys` ROM disk (its own partition), settings |
 
@@ -47,9 +47,15 @@ stacks. Its blocks are released with plain `free`.
 ## Stacks
 
 A process's main thread gets the stack its ELF file asks for (default 8 KB, at most
-1 MB): up to 16 KB in internal RAM, more in PSRAM. A stack overflow is **not**
-caught per process: FreeRTOS's check halts the chip. Each process logs its stack
-use when it ends.
+1 MB); a thread gets the size `pthread_attr_setstacksize` asks for, or main's.
+Stacks over 16 KB go to PSRAM. One of 16 KB or less goes to internal RAM when it
+fits in the largest free block and leaves at least 32 KB of internal RAM free
+(for Wi-Fi, lwIP and the kernel); otherwise it too goes to PSRAM, and the debug
+console logs `proc: NAME: N-byte stack in PSRAM (internal RAM free F, largest L)`.
+So a program never fails to start for want of internal RAM for its stack; it
+only runs a little slower on a PSRAM stack. A stack overflow is **not** caught
+per process: FreeRTOS's check halts the chip. Each process logs its stack use
+when it ends (`(PSRAM)` after a small stack that went there).
 
 ## Protection
 

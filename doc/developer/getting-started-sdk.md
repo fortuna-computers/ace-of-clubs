@@ -90,7 +90,8 @@ To run it from the ROM disk it has to be part of the firmware: a folder in
 
 A program gets an **8 KB** stack unless it asks for more. Set `ACE_STACK_SIZE`
 (make) or `STACK_SIZE` (CMake); the size is written into the ELF file. Up to
-16 KB the stack is in internal RAM, larger ones in PSRAM; the most is 1 MB.
+16 KB the stack is in internal RAM while there is room (else in PSRAM), larger
+ones in PSRAM; the most is 1 MB ([memory](../internals/memory.md#stacks)).
 
 `posix_spawn` and `system` load the new program and its shared libraries on
 the caller's stack, so a program that starts others, above all from a UI

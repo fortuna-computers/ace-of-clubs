@@ -7,6 +7,8 @@
 //   threadtest spin       main returns 3 while a worker spins (stopped by force)
 //   threadtest fault      a worker writes through NULL (139)
 //   threadtest busy N     N workers spin and main sleeps: for kill, Ctrl-C and ps
+//   threadtest fill N S   N workers with 16 KB stacks sleep S seconds; exit 0 if all
+//                         started (a few of these at once fill internal RAM: 16.52)
 #include <errno.h>
 #include <pthread.h>
 #include <sched.h>
@@ -636,6 +638,33 @@ static void *finish_later(void *arg)
     return NULL;
 }
 
+static void *sleep_arg_seconds(void *arg)
+{
+    sleep_ms(1000L * (long)(intptr_t)arg);
+    return NULL;
+}
+
+static int fill(int n, int seconds)
+{
+    pthread_attr_t attr;
+    pthread_attr_init(&attr);
+    pthread_attr_setstacksize(&attr, 16 * 1024);
+    pthread_t t[8];
+    int started = 0;
+    for (int i = 0; i < n && i < 8; i++) {
+        int err = pthread_create(&t[i], &attr, sleep_arg_seconds, (void *)(intptr_t)seconds);
+        if (err != 0) {
+            fprintf(stderr, "threadtest fill: thread %d: %s\n", i + 1, strerror(err));
+            break;
+        }
+        started++;
+    }
+    pthread_attr_destroy(&attr);
+    for (int i = 0; i < started; i++)
+        pthread_join(t[i], NULL);
+    return started == n ? 0 : 1;
+}
+
 static int run_mode(int argc, char **argv)
 {
     const char *mode = argv[1];
@@ -666,7 +695,9 @@ static int run_mode(int argc, char **argv)
         for (;;)
             sleep(1);
     }
-    fprintf(stderr, "usage: threadtest [exit|mainexit|spin|fault|busy N]\n");
+    if (strcmp(mode, "fill") == 0 && argc > 3)
+        return fill(atoi(argv[2]), atoi(argv[3]));
+    fprintf(stderr, "usage: threadtest [exit|mainexit|spin|fault|busy N|fill N S]\n");
     return 2;
 }
 

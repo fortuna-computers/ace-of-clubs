@@ -25,13 +25,13 @@
 #include "proc_env.h"
 #include "proc_own.h"
 #include "proc_shebang.h"
+#include "proc_stack.h"
 #include "proc_table.h"
 #include "proc_thread.h"
 
 static const char *TAG = "proc";
 
 #define STACK_SIZE 8192                    // bytes, unless a program declares more
-#define STACK_INTERNAL_MAX (16 * 1024)      // larger stacks go to PSRAM
 #define PRIORITY   (tskIDLE_PRIORITY + 1)   // same as the boot task
 #define KILL_WAIT  pdMS_TO_TICKS(2000)      // time to stop by itself before force
 #define KILL_POLL  pdMS_TO_TICKS(20)
@@ -45,6 +45,7 @@ typedef struct {
     unsigned id;               // its pthread_t
     TaskHandle_t task;         // NULL once it ended
     size_t stack_size;         // bytes
+    bool stack_psram;          // its stack went to PSRAM (proc_stack_in_psram)
     uintptr_t fault_sp;        // where a CPU fault restarts it to end the process (proc_fault_self)
     proc_thread_entry_t entry; // NULL for main's thread, which runs os_of(rec)->entry
     void *arg;
@@ -158,12 +159,13 @@ static int live_threads(const proc_rec_t *rec)
 static void log_stack(const proc_rec_t *rec, const thread_t *th)
 {
     size_t used = th->stack_size - uxTaskGetStackHighWaterMark(NULL);
+    const char *where = th->stack_psram && th->stack_size <= STACK_INTERNAL_MAX ? " (PSRAM)" : "";
     if (th->slot == 0)
-        ESP_LOGI(TAG, "%d %s used %zu of %zu bytes of stack", rec->info.pid, rec->info.name,
-                 used, th->stack_size);
+        ESP_LOGI(TAG, "%d %s used %zu of %zu bytes of stack%s", rec->info.pid, rec->info.name,
+                 used, th->stack_size, where);
     else
-        ESP_LOGI(TAG, "%d %s thread %u used %zu of %zu bytes of stack", rec->info.pid,
-                 rec->info.name, th->id, used, th->stack_size);
+        ESP_LOGI(TAG, "%d %s thread %u used %zu of %zu bytes of stack%s", rec->info.pid,
+                 rec->info.name, th->id, used, th->stack_size, where);
 }
 
 // The calling thread, of a process another thread is ending, goes away
@@ -436,16 +438,30 @@ static void thread_task(void *arg)
 }
 
 // Create the task for th, rec's new thread, with the lock held. Created
-// "with caps" to choose where the stack goes; such a task must be deleted
-// with vTaskDeleteWithCaps (end_self, vanish, force_stop).
+// "with caps" to choose where the stack goes (proc_stack_in_psram); such a
+// task must be deleted with vTaskDeleteWithCaps (end_self, vanish, force_stop).
 static bool thread_start(proc_rec_t *rec, thread_t *th)
 {
-    UBaseType_t caps = MALLOC_CAP_8BIT | (th->stack_size <= STACK_INTERNAL_MAX
-                                          ? MALLOC_CAP_INTERNAL : MALLOC_CAP_SPIRAM);
+    size_t internal_free = heap_caps_get_free_size(MALLOC_CAP_INTERNAL | MALLOC_CAP_8BIT);
+    size_t internal_largest = heap_caps_get_largest_free_block(MALLOC_CAP_INTERNAL | MALLOC_CAP_8BIT);
+    th->stack_psram = proc_stack_in_psram(th->stack_size, internal_free, internal_largest);
+    if (th->stack_psram && th->stack_size <= STACK_INTERNAL_MAX)
+        ESP_LOGW(TAG, "%s: %zu-byte stack in PSRAM (internal RAM free %zu, largest %zu)",
+                 rec->info.name, th->stack_size, internal_free, internal_largest);
+    UBaseType_t caps = MALLOC_CAP_8BIT | (th->stack_psram ? MALLOC_CAP_SPIRAM : MALLOC_CAP_INTERNAL);
     TaskHandle_t task;
     if (xTaskCreateWithCaps(thread_task, rec->info.name, th->stack_size, th, PRIORITY,
-                            &task, caps) != pdPASS)
-        return false;
+                            &task, caps) != pdPASS) {
+        if (th->stack_psram)
+            return false;
+        // Another task took internal RAM since the check above.
+        ESP_LOGW(TAG, "%s: no internal RAM for a %zu-byte stack; trying PSRAM",
+                 rec->info.name, th->stack_size);
+        th->stack_psram = true;
+        if (xTaskCreateWithCaps(thread_task, rec->info.name, th->stack_size, th, PRIORITY,
+                                &task, MALLOC_CAP_8BIT | MALLOC_CAP_SPIRAM) != pdPASS)
+            return false;
+    }
     th->task = task;
     rec->tasks[th->slot] = task;
     return true;
@@ -849,7 +865,7 @@ void proc_mem_totals(size_t programs[MEM_KINDS], size_t stacks[MEM_KINDS])
         for (size_t k = 0; k < PROC_THREADS_MAX; k++) {
             const thread_t *th = os[i].threads[k];
             if (th != NULL && th->task != NULL)   // its stack is allocated
-                stacks[th->stack_size <= STACK_INTERNAL_MAX ? MEM_FAST : MEM_PSRAM] += th->stack_size;
+                stacks[th->stack_psram ? MEM_PSRAM : MEM_FAST] += th->stack_size;
         }
     }
     give();

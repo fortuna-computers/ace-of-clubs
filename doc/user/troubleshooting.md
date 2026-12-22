@@ -33,12 +33,14 @@ terminal or pipe input or output, is stopped by force after up to 2 seconds.
 If it is a window program, close its window, or kill it from Settings' Processes page.
 
 **`sh: fetch: Not enough space` (any program fails to start).** Internal RAM ran
-out, or is too fragmented for a task stack (up to 16 KB in one block). Run
-`memwatch` (or look at Settings' Processes page): `internal largest` under 16 KB
+out. A program's stack no longer needs it (when internal RAM is short the stack
+goes to PSRAM), but the kernel's own records and Wi-Fi still do. Run
+`memwatch` (or look at Settings' Processes page): a low `internal free`
 confirms it. Reboot to get it back. To find what eats the RAM, run
 `memwatch -l /sd/memwatch.csv &` for a few days and read the log
 ([memwatch](apps/shell/memwatch.md)). The kernel's debug console names the stack
-size and the free blocks at the moment of the failure.
+size and the free blocks at the moment of the failure, and logs each stack that
+went to PSRAM for want of internal RAM.
 
 **`rm -r` or `du` stops on a deep folder.** A process has 32 open files and a
 tree walk holds one per level, so about 29 levels is the limit.

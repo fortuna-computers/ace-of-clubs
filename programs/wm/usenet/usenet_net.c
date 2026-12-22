@@ -2,6 +2,7 @@
 #include "usenet_net.h"
 
 #include <errno.h>
+#include <stdatomic.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -29,7 +30,9 @@ static struct {
     char host[128], user[128], pass[128];
     int port;
     bool account_changed;
+    atomic_long listing;                // groups of the LIST job so far, -1: none
     // owned by the thread
+    char server[160];                   // "host:port" of the open connection
     nntp_t nntp;
     bool open;
     char selected[256];                 // the group the connection has selected
@@ -84,6 +87,7 @@ static bool connect_ok(net_result_t *r)
         return false;
     }
     g.open = true;
+    snprintf(g.server, sizeof g.server, "%s:%d", host, port);
     return true;
 }
 
@@ -174,31 +178,43 @@ static void do_article(const net_job_t *j, net_result_t *r)
 
 static int list_add(const char *name, long low, long high, char status, void *arg)
 {
+    (void)low; (void)high; (void)status;
     net_result_t *r = arg;
-    if (r->nlisted == NET_LIST_MAX) {
-        r->listed_more = true;
+    if (glist_add(r->list, name) < 0) {
+        r->err = ENOMEM;
         return 1;
     }
-    net_listed_t *l = &r->listed[r->nlisted++];
-    snprintf(l->name, sizeof l->name, "%s", name);
-    l->low = low;
-    l->high = high;
-    l->status = status;
+    atomic_store(&g.listing, (long)r->list->n);
     return 0;
 }
 
+// Saved here, not by the UI: a download outlives the dialog that asked for it.
 static void do_list(const net_job_t *j, net_result_t *r)
 {
-    r->listed = calloc(NET_LIST_MAX, sizeof *r->listed);
-    if (r->listed == NULL) {
-        r->err = ENOMEM;
-        snprintf(r->msg, sizeof r->msg, "out of memory");
-        return;
-    }
+    r->list = calloc(1, sizeof *r->list);
     char why[200] = "";
     errno = 0;
-    if (nntp_list_active(&g.nntp, j->pattern, NET_LIST_MAX + 1, list_add, r, why, sizeof why) < 0)
+    if (r->list == NULL) {
+        r->err = ENOMEM;
+    } else if (nntp_list_active(&g.nntp, NULL, 0, list_add, r, why, sizeof why) < 0) {
         set_err(r, why);
+    } else if (r->err == 0 && glist_finish(r->list) < 0) {
+        r->err = ENOMEM;
+    }
+    if (r->err != 0) {
+        if (r->msg[0] == '\0')
+            snprintf(r->msg, sizeof r->msg, "%s", r->err == ENOMEM ? "out of memory" : strerror(r->err));
+        if (r->list != NULL)
+            glist_free(r->list);
+        free(r->list);
+        r->list = NULL;
+        return;
+    }
+    snprintf(r->list->server, sizeof r->list->server, "%s", g.server);
+    if (glist_save(r->list, j->path) < 0) {
+        snprintf(r->msg, sizeof r->msg, "Can't save %s: %s.", j->path, strerror(errno));
+        fprintf(stderr, "usenet: %s\n", r->msg);
+    }
 }
 
 static void do_counts(const net_job_t *j, net_result_t *r)
@@ -294,12 +310,14 @@ static void result_clear(net_result_t *r)
     for (size_t i = 0; i < r->ncounts; i++)
         free(r->counts[i].name);
     free(r->counts);
-    free(r->listed);
+    if (r->list != NULL)
+        glist_free(r->list);
+    free(r->list);
     r->ov = NULL;
     r->raw = NULL;
     r->counts = NULL;
-    r->listed = NULL;
-    r->nov = r->ncounts = r->nlisted = r->raw_len = 0;
+    r->list = NULL;
+    r->nov = r->ncounts = r->raw_len = 0;
 }
 
 static void run_job(const net_job_t *j, net_result_t *r)
@@ -345,11 +363,15 @@ static int worker(void *arg)
 
         net_result_t *r = calloc(1, sizeof *r);
         if (r == NULL) {
+            if (job.kind == NJ_LIST)
+                atomic_store(&g.listing, -1);
             free(job.names);
             free(job.post);
             continue;
         }
         run_job(&job, r);
+        if (job.kind == NJ_LIST)
+            atomic_store(&g.listing, -1);
         memset(job.pass, 0, sizeof job.pass);
         free(job.names);
         free(job.post);
@@ -373,6 +395,7 @@ static int worker(void *arg)
 int net_start(void)
 {
     memset(&g, 0, sizeof g);
+    atomic_store(&g.listing, -1);
     if (pipe(g.done) < 0)
         return -1;
     if (pipe(g.cancel) < 0) {
@@ -414,9 +437,16 @@ int net_submit(const net_job_t *j)
         return -1;
     }
     g.jobs[g.njobs++] = *j;
+    if (j->kind == NJ_LIST)
+        atomic_store(&g.listing, 0);
     cnd_signal(&g.wake);
     mtx_unlock(&g.lock);
     return 0;
+}
+
+long net_list_progress(void)
+{
+    return atomic_load(&g.listing);
 }
 
 net_result_t *net_take(void)

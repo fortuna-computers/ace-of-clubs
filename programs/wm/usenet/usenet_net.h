@@ -9,12 +9,13 @@
 #include <stdbool.h>
 #include <stddef.h>
 
+#include "grouplist.h"
+
 #define NET_GROUP_MAX 120           // groups of one COUNTS job (the rest show no count)
-#define NET_LIST_MAX 500            // groups one LIST gives
 
 typedef enum {
     NJ_COUNTS,      // GROUP for each name of `names`: count, low and high of each
-    NJ_LIST,        // LIST ACTIVE pattern
+    NJ_LIST,        // LIST ACTIVE: every group, saved to `path`
     NJ_GROUP,       // GROUP, then OVER of the (up to) page articles below `before`
     NJ_ARTICLE,     // the article `num` of `group`
     NJ_POST,        // POST the article `post` (a whole message, CRLF line ends)
@@ -25,7 +26,7 @@ typedef struct {
     net_kind_t kind;
     unsigned gen;           // echoed in the result: the UI drops answers for what it left
     char group[256];        // GROUP, ARTICLE
-    char pattern[128];      // LIST
+    char path[200];         // LIST
     long before;            // GROUP: the page ends below this article number (0: the newest page)
     int page;               // GROUP
     long num;               // ARTICLE
@@ -50,12 +51,6 @@ typedef struct {
 } net_count_t;
 
 typedef struct {
-    char name[160];
-    long low, high;
-    char status;
-} net_listed_t;
-
-typedef struct {
     net_kind_t kind;
     unsigned gen;
     int err;                // 0, or an errno value
@@ -70,9 +65,7 @@ typedef struct {
     size_t raw_len;
     net_count_t *counts;    // COUNTS
     size_t ncounts;
-    net_listed_t *listed;   // LIST (at most NET_LIST_MAX)
-    size_t nlisted;
-    bool listed_more;       // LIST: the server had more
+    glist_t *list;          // LIST: NULL when it failed; with a list, msg says why it wasn't saved
     bool can_post;          // the connection's
 } net_result_t;
 
@@ -90,6 +83,9 @@ int net_submit(const net_job_t *j);
 // The next finished job (its doorbell byte is read), or NULL.
 net_result_t *net_take(void);
 void net_result_free(net_result_t *r);
+
+// Groups received by the LIST job that waits or runs, -1 when there is none.
+long net_list_progress(void);
 
 // Cancels what runs, joins the thread, frees everything.
 void net_stop(void);

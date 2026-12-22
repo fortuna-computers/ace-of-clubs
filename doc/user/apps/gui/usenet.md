@@ -83,17 +83,31 @@ with "posting not allowed" or the address is not set.
 
 ### Subscribing
 
-Usenet > Subscribe... asks for a pattern, for example `comp.lang.*`, and
-lists the matching groups (at most 500; groups with `binaries` in the name
-are left out). The whole list is megabytes, so a pattern must start with a
-name. Select a group and press Subscribe or Unsubscribe; a `*` marks the
-subscribed ones.
+Usenet > Subscribe... shows the server's groups as a tree by hierarchy:
+`comp`, `sci`, `rec` and so on at the top, `comp.lang` under `comp`,
+`comp.lang.c` under that. A branch shows the number of groups under it, as in
+`comp.lang (84)`, and `*` marks the subscribed groups. Select a group and
+press Subscribe or Unsubscribe; Enter or a double-click does the same on a
+group with nothing under it. A name can be both a group and a branch. Groups
+with `binaries` in the name are left out.
+
+**Filter** leaves in the tree only the groups whose name contains the text
+(any case; no wildcards). When 100 or fewer groups match, every branch is
+opened. An empty field shows all the groups again.
+
+The first time, the dialog downloads the whole list of groups, which is
+large: the status line counts them as they arrive. The list is saved in
+`~/.newsgroups` and used from then on. **Refresh** downloads it again; if
+that fails, the old list stays. Closing the dialog does not stop a download:
+it is saved when it ends, and opening a group waits for it. A list saved
+from another server is downloaded again.
 
 ### What is kept
 
 What you have read is in `~/.newsrc`, the format other newsreaders know
 (`comp.lang.c: 1-1000,1005`; `!` instead of `:` for an unsubscribed group).
-It is saved when you change group and when you quit. Nothing else is kept on
+It is saved when you change group and when you quit. The list of the server's
+groups is in `~/.newsgroups` (see Subscribing). Nothing else is kept on
 disk: the article list is fetched each time a group opens, and an article when
 you select it (up to 1 MB).
 

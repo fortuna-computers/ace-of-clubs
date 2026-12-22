@@ -16,7 +16,8 @@ text articles of Usenet newsgroups over NNTP (RFC 3977), on the NNTP client `sdk
 - `programs/wm/usenet/post.[ch]` (17.20b): follow-up groups, subject (via `reply_subject` of `programs/wm/mail/mail_reply.c`, which the build of 17.20c must add) and References, quote and new-post texts.
 - `programs/wm/usenet/usenet_conf.[ch]` (17.20c): `[usenet]` keys, `~/.usenet-password`, `~/.usenet-signature`; `host:port` is `mail_hostport` of `programs/wm/mail/mail_conf.c`.
 - `programs/wm/usenet/usenet_net.[ch]` (17.20c): the network thread after `mail_net.c`: jobs COUNTS (GROUP of each subscribed group), LIST, GROUP (+OVER page), ARTICLE, TEST; one connection, reconnect once on EIO; answers through a pipe.
-- `programs/wm/usenet/usenet_options.[ch]`, `usenet_sub.[ch]` (17.20c): the Options and Subscribe dialogs (results of TEST and LIST are handed to them by `usenet.c`).
+- `programs/wm/usenet/usenet_options.[ch]`, `usenet_sub.[ch]` (17.20c): the Options and Subscribe dialogs (results of TEST and LIST are handed to them by `usenet.c`); Subscribe is a `ui_tree` since 17.20e.
+- `programs/wm/usenet/grouplist.[ch]` (17.20e): the server's group names: sort ('.' first), `$HOME/.newsgroups` load/save, the children of a branch, filtering. Host test `test_grouplist.c`.
 - `programs/wm/usenet/usenet.c` (17.20c): the window (group list, `ui_tree` of threads, `ui_view`), menus, read marks. `rom.cmake` builds it with `mail_conf.c` and `mail_reply.c` of mail.
 - `programs/wm/usenet/usenet_compose.[ch]` (17.20d): the article window (New post, Follow-up): groups (locked for a follow-up), subject, text; builds with `compose_build` (`newsgroups`) and posts with the NJ_POST job of `usenet_net.c`, which the network thread never repeats.
 - `programs/wm/usenet/test/test_newsrc.c`, `test_threads.c`, `test_article.c`, `test_post.c`: host tests (`test/host.mk`).
@@ -48,8 +49,7 @@ text articles of Usenet newsgroups over NNTP (RFC 3977), on the NNTP client `sdk
     Test connection; it warns when a password would go in clear (a plain port). Login (AUTHINFO
     USER/PASS) right after the greeting when a user is set, since many servers answer 480 before
     GROUP.
-  - **Groups:** never the full list (megabytes, little RAM). The Subscribe dialog takes a pattern
-    (`comp.lang.*`), sends `LIST ACTIVE <pattern>` and shows at most 500 groups.
+  - **Groups:** superseded by "Usenet group tree (17.20e)" below.
   - **Read state in `$HOME/.newsrc`**, the standard format (`group: 1-1000,1005`; `!` instead of
     `:` for unsubscribed): subscriptions and read articles in one file other newsreaders know.
   - **Layout like mail:** subscribed groups with unread counts on the left; the thread tree
@@ -71,3 +71,10 @@ text articles of Usenet newsgroups over NNTP (RFC 3977), on the NNTP client `sdk
   - **Pure parts (b):** `threads_parse_date` reads RFC 5322 dates (`mail_date.c` reads only IMAP's INTERNALDATE); `post.c` reuses `reply_subject` from mail; compacting a saved `.newsrc` line is the caller's `newsrc_mark_upto(g, low - 1)`; a multipart without a usable boundary is read as plain text; the quote is followed by a blank line and `-- ` plus the signature (bottom posting); a part's line break before its boundary belongs to the delimiter and is dropped.
   - **Window (c):** unread counts come from one COUNTS job (a GROUP per subscribed group, at most 120); the Subscribe pattern must start with a name (no `*`: the full list is megabytes); opening a group marks 1..low-1 read (keeps `.newsrc` short), marks are saved on group change and on quit; a non-563 port with a user asks before saving (password in clear); `usenet` builds with mail's `mail_conf.c` (`mail_hostport`) and `mail_reply.c`, not copies.
   - **Posting (d):** the network thread never repeats a POST after a reconnect (the first may have gone through); New post (Ctrl+N) and Follow-up (Ctrl+R) are enabled by context and the reason for a refusal (no address, 201 greeting, `Followup-To: poster`) is on the status line, not a dimmed item; groups are checked as letters, digits and `. + - _`; a follow-up writes `References` but not `In-Reply-To`.
+- **2026-12-22, Usenet group tree (17.20e).** (Andre.) Subscribe shows the groups as a tree by
+  hierarchy, because a pattern search needs the name to be known already. The whole list is
+  downloaded once and saved in `$HOME/.newsgroups` (first line `# host:port`), with a Refresh
+  button: NNTP has no "children of" command, and asking per branch (`LIST ACTIVE comp.*`) needs a
+  fixed top level and downloads thousands of lines on every opening. The network thread saves the
+  file, so a download outlives the dialog; the pattern field is a local substring Filter. A tree of
+  subscribed groups in the main window was turned down (no help finding groups).

@@ -53,6 +53,7 @@ static struct {
     usenet_conf_t conf;
     char pass[USENET_PASS_MAX];
     char newsrc_path[200];
+    char groups_path[200];              // the saved group list (grouplist.h)
     newsrc_t nr;
     bool dirty;                         // the read marks changed since the last save
     gstat_t stat[NET_GROUP_MAX];
@@ -577,7 +578,14 @@ static void do_subscribe(void)
         say("No server: Usenet > Options...");
         return;
     }
-    if (usenet_sub_run(app.win, &app.nr)) {
+    char host[128], server[160];
+    int port;
+    if (mail_hostport(app.conf.server, USENET_DEFAULT_PORT, host, sizeof host, &port) < 0) {
+        say("The server in the options is not a host name or host:port.");
+        return;
+    }
+    snprintf(server, sizeof server, "%s:%d", host, port);
+    if (usenet_sub_run(app.win, &app.nr, server, app.groups_path)) {
         app.dirty = true;
         save_newsrc();
         fill_groups();
@@ -869,6 +877,8 @@ int main(void)
         fprintf(stderr, "usenet: can't read the password file: %s\n", strerror(errno));
     const char *home = getenv("HOME");
     snprintf(app.newsrc_path, sizeof app.newsrc_path, "%s/.newsrc", home != NULL && home[0] != '\0' ? home : "/sd");
+    snprintf(app.groups_path, sizeof app.groups_path, "%s/.newsgroups",
+             home != NULL && home[0] != '\0' ? home : "/sd");
     if (newsrc_load(&app.nr, app.newsrc_path) < 0)
         fprintf(stderr, "usenet: can't read %s: %s\n", app.newsrc_path, strerror(errno));
     ucompose_init(&(ucompose_hooks_t){ .say = say, .job_submitted = compose_busy });

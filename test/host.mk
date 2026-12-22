@@ -559,6 +559,10 @@ TESTS += test_newsrc
 test_newsrc_SRC   = ../programs/wm/usenet/test/test_newsrc.c ../programs/wm/usenet/newsrc.c
 test_newsrc_FLAGS = -D_DEFAULT_SOURCE -I ../programs/wm/usenet
 
+TESTS += test_grouplist
+test_grouplist_SRC   = ../programs/wm/usenet/test/test_grouplist.c ../programs/wm/usenet/grouplist.c
+test_grouplist_FLAGS = -D_DEFAULT_SOURCE -I ../programs/wm/usenet
+
 TESTS += test_threads
 test_threads_SRC   = ../programs/wm/usenet/test/test_threads.c ../programs/wm/usenet/threads.c
 test_threads_FLAGS = -D_DEFAULT_SOURCE -I ../programs/wm/usenet

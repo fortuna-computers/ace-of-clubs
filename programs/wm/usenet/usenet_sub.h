@@ -1,5 +1,5 @@
-// usenet_sub: the Subscribe dialog (17.20c): a pattern, Search (LIST ACTIVE on the network
-// thread), the groups found (at most NET_LIST_MAX, those with "binaries" in the name left out),
+// usenet_sub: the Subscribe dialog (17.20c, a tree since 17.20e): the server's groups by
+// hierarchy, from the saved list (grouplist.h) or downloaded on the network thread, a Filter,
 // and Subscribe / Unsubscribe on the newsrc in memory.
 #ifndef USENET_SUB_H
 #define USENET_SUB_H
@@ -10,11 +10,12 @@
 #include "ui.h"
 #include "usenet_net.h"
 
-// Runs the dialog over owner. Returns true when a subscription changed (the caller saves *nr
-// and redraws its group list).
-bool usenet_sub_run(ui_window *owner, newsrc_t *nr);
+// Runs the dialog over owner. server is "host:port" (a list saved from another one is downloaded
+// again); path is where the list is saved. Returns true when a subscription changed (the caller
+// saves *nr and redraws its group list).
+bool usenet_sub_run(ui_window *owner, newsrc_t *nr, const char *server, const char *path);
 
-// The main window passes the LIST result here while the dialog is open.
-void usenet_sub_list_done(const net_result_t *r);
+// The main window passes a LIST result here; the dialog takes r->list when it is open.
+void usenet_sub_list_done(net_result_t *r);
 
 #endif

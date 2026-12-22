@@ -22,6 +22,8 @@ All of this is available on the firmware. New applications can be installed on t
 
 The following things are missing and I hope to implement them some day: proportional fonts, a self-hosted C compiler and compilation tools (make, etc), DOOM, more low-level networking tools, package management, a music tracker.
 
+I designed the hardware, the operating system, the Window Manager, the APIs and the applications. Implementation was mostly done by Claude Code.
+
 ## Documentation
 
 [Documentation](https://github.com/fortuna-computers/ace-of-clubs/tree/master/doc)

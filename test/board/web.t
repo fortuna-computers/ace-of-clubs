@@ -68,6 +68,24 @@ $ grep -c '^web: images http://127.0.0.1:8098/pics.html 1 ok, 0 failed, 0 cached
 $ grep -v '^web: ' web3.err | wc -l
 ~ \s*0
 
+# an address that is a picture shows it, titled by its file name, from the one request
+$ lua /sd/tests/bt.lua spawn srv4 /sys/sh/lua /sd/tests/webserv.lua 8097 /sd/tests/img.gif direct
+# webserv.lua takes one connection: a probe would use it up
+$ sleep 1
+$ lua /sd/tests/bt.lua spawn web4 /sys/wm/web http://127.0.0.1:8097/photo.gif
+$ lua /sd/tests/bt.lua -t 20 wait-file web4.err 'web: images'
+$ lua /sd/tests/bt.lua wait-window 'photo.gif - Web'
+...
+~ window \d+: client \d+, .* "photo.gif - Web"
+...
+$ lua /sd/tests/bt.lua stop web4
+$ cat srv4.out
+GET /photo.gif HTTP/1.1
+$ grep -c '^web: images http://127.0.0.1:8097/photo.gif 1 ok, 0 failed, 0 cached in [0-9]*ms$' web4.err
+1
+$ grep -v '^web: ' web4.err | wc -l
+~ \s*0
+
 # --- no address: a blank page, the window titled Web
 $ lua /sd/tests/bt.lua spawn web2 /sys/wm/web
 $ lua /sd/tests/bt.lua wait-window 'Blank page - Web'

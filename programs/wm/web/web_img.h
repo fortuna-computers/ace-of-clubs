@@ -25,7 +25,11 @@ void web_img_free(web_img *m);
 // jobs. base: the page's URL, which the pictures' addresses are relative to. enabled false:
 // every request is answered "no picture" (shows [alt]).
 void web_img_page(web_img *m, const char *base, bool enabled);
-// The view's UI_IMAGE request. Answered at once from the cache, or queued.
+// The page's own picture, already downloaded (the address is a picture): the view's request for
+// url is answered from a copy of data instead of fetching it again. After web_img_page, which
+// drops it. 0, or -1 and errno (the picture is then fetched).
+int web_img_give(web_img *m, const char *url, const void *data, size_t n);
+// The view's UI_IMAGE request. Answered at once from that copy or the cache, or queued.
 void web_img_request(web_img *m, const ui_view_image_req *r);
 // The layout is done: the requests are all in. Starts the fetching; writes the "web: images"
 // line when nothing is left to fetch.

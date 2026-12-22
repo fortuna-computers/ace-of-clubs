@@ -105,7 +105,10 @@ static void test_content_type(void)
     CHECK(web_kind_of("application/xhtml+xml", "", 0) == WEB_HTML);
     CHECK(web_kind_of("text/plain", "<b>", 3) == WEB_TEXT);
     CHECK(web_kind_of("text/markdown", "", 0) == WEB_MARKDOWN);
-    CHECK(web_kind_of("image/png", "", 0) == WEB_OTHER);
+    CHECK(web_kind_of("image/png", "", 0) == WEB_IMAGE);
+    CHECK(web_kind_of("image/jpeg", "", 0) == WEB_IMAGE);
+    CHECK(web_kind_of("image/svg+xml", "", 0) == WEB_OTHER);
+    CHECK(web_kind_of("application/zip", "", 0) == WEB_OTHER);
     CHECK(web_kind_of("", "  \n<html>", 9) == WEB_HTML);
     CHECK(web_kind_of("", "hello", 5) == WEB_TEXT);
     CHECK(web_kind_of("", "", 0) == WEB_TEXT);
@@ -113,6 +116,22 @@ static void test_content_type(void)
 
 static void test_pages(void)
 {
+    char type[64] = "";
+    web_guess_type(type, sizeof type, "http://x/a/Photo.JPG?w=100#top");
+    CHECK(strcmp(type, "image/jpeg") == 0);
+    snprintf(type, sizeof type, "application/octet-stream");
+    web_guess_type(type, sizeof type, "http://x/a.png");
+    CHECK(strcmp(type, "image/png") == 0);
+    snprintf(type, sizeof type, "application/zip");
+    web_guess_type(type, sizeof type, "http://x/a.png");
+    CHECK(strcmp(type, "application/zip") == 0);
+    type[0] = '\0';
+    web_guess_type(type, sizeof type, "http://x/png");
+    CHECK(type[0] == '\0');
+    char *img = web_image_html("http://x/a.png?q=\"&");
+    CHECK(img != NULL && strstr(img, "<title>a.png</title>") != NULL
+          && strstr(img, "src=\"http://x/a.png?q=&quot;&amp;\"") != NULL);
+    free(img);
     char *p = web_plain_html("a<b>&c", 6);
     CHECK(p != NULL && strcmp(p, "<pre>a&lt;b&gt;&amp;c</pre>") == 0);
     free(p);

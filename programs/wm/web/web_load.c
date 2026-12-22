@@ -95,6 +95,7 @@ static int on_headers(void *user, const http_resp_t *r, const char *final_url, b
     if (j->save_fd < 0 && r->status < 400 && !j->any_type) {     // an error page is shown, whatever its type
         char type[64], cs[8];
         web_content_type(j->res.content_type, type, sizeof type, cs, sizeof cs);
+        web_guess_type(type, sizeof type, final_url);
         if (web_kind_of(type, "", 0) == WEB_OTHER) {
             j->res.download = true;
             return 1;                   // the UI asks where to save it, then loads again

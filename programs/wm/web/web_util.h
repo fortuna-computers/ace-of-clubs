@@ -72,9 +72,14 @@ void web_download_name(const char *url, char *out, size_t size);
 // Splits "text/html; charset=UTF-8" into a lower-case type and charset ("" when absent).
 void web_content_type(const char *ct, char *type, size_t type_size, char *charset, size_t cs_size);
 
-typedef enum { WEB_HTML, WEB_TEXT, WEB_MARKDOWN, WEB_OTHER } web_kind;
+typedef enum { WEB_HTML, WEB_TEXT, WEB_MARKDOWN, WEB_IMAGE, WEB_OTHER } web_kind;
 // What to do with a body: by its type; with no type, HTML if it starts with '<'.
 web_kind web_kind_of(const char *type, const char *body, size_t len);
+// Servers often send pictures with no type or as application/octet-stream: then, when the URL's
+// path ends in an extension of a picture web shows, type becomes that picture's "image/..." type.
+void web_guess_type(char *type, size_t type_size, const char *url);
+// The page that shows the picture at url (NULL and errno ENOMEM).
+char *web_image_html(const char *url);
 
 // malloc'd HTML pages (NULL and errno ENOMEM on failure): text shown as a <pre>, and the
 // page for a load that failed (the URL and what went wrong).

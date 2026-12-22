@@ -321,6 +321,29 @@ void web_content_type(const char *ct, char *type, size_t type_size, char *charse
     }
 }
 
+// The formats <image.h> reads, by the names servers use for them.
+static const struct {
+    const char *ext, *type;
+} picture_types[] = {
+    { ".png", "image/png" },  { ".jpg", "image/jpeg" }, { ".jpeg", "image/jpeg" },
+    { ".gif", "image/gif" },  { ".bmp", "image/bmp" },  { ".bmp", "image/x-ms-bmp" },
+    { ".jpg", "image/pjpeg" },
+};
+
+void web_guess_type(char *type, size_t type_size, const char *url)
+{
+    if (type[0] != '\0' && strcmp(type, "application/octet-stream") != 0)
+        return;
+    size_t n = strcspn(url, "?#");
+    for (size_t i = 0; i < sizeof picture_types / sizeof picture_types[0]; i++) {
+        size_t e = strlen(picture_types[i].ext);
+        if (n > e && strncasecmp(url + n - e, picture_types[i].ext, e) == 0) {
+            snprintf(type, type_size, "%s", picture_types[i].type);
+            return;
+        }
+    }
+}
+
 web_kind web_kind_of(const char *type, const char *body, size_t len)
 {
     if (strcmp(type, "text/html") == 0 || strcmp(type, "application/xhtml+xml") == 0)
@@ -329,6 +352,9 @@ web_kind web_kind_of(const char *type, const char *body, size_t len)
         return WEB_TEXT;
     if (strcmp(type, "text/markdown") == 0)
         return WEB_MARKDOWN;
+    for (size_t i = 0; i < sizeof picture_types / sizeof picture_types[0]; i++)
+        if (strcmp(type, picture_types[i].type) == 0)
+            return WEB_IMAGE;
     if (type[0] == '\0') {
         size_t i = 0;
         while (i < len && isspace((unsigned char)body[i]))
@@ -379,6 +405,7 @@ static void put_escaped(buf_t *b, const char *s, size_t n)
         case '<': puts_(b, "&lt;"); break;
         case '>': puts_(b, "&gt;"); break;
         case '&': puts_(b, "&amp;"); break;
+        case '"': puts_(b, "&quot;"); break;      // attribute values
         default: put(b, s + i, 1);
         }
     }
@@ -400,6 +427,21 @@ char *web_plain_html(const char *text, size_t len)
     puts_(&b, "<pre>");
     put_escaped(&b, text, len);
     puts_(&b, "</pre>");
+    return finish(&b);
+}
+
+char *web_image_html(const char *url)
+{
+    char name[96];
+    web_download_name(url, name, sizeof name);
+    buf_t b = { 0 };
+    puts_(&b, "<html><head><title>");
+    put_escaped(&b, name, strlen(name));
+    puts_(&b, "</title></head><body><p><img src=\"");
+    put_escaped(&b, url, strlen(url));
+    puts_(&b, "\" alt=\"");
+    put_escaped(&b, name, strlen(name));
+    puts_(&b, "\"></p></body></html>");
     return finish(&b);
 }
 

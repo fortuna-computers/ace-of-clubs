@@ -34,8 +34,12 @@ While a page loads the window stays alive: you can scroll the old page, type, or
 status line shows what the load waits for (`Connecting to HOST...`, `TLS handshake...`, `Waiting for HOST...`, `Loading 120 KB (95 KB/s)`), then `Done: 120 KB in 1.8 s`, or `HTTP 404` for an error status
 (the server's error page is shown), or what failed (the address can't be found, the connection was
 refused, the certificate was bad, and so on; the page area then shows the same). A page over 4 MB
-is cancelled with "page too large". A type that web can't show (an image, an archive) gives a
-note saying so.
+is cancelled with "page too large".
+
+An address or link that is itself a picture (PNG, JPEG, GIF or BMP, by its type; with no type or
+`application/octet-stream`, by a `.png`, `.jpg`, `.jpeg`, `.gif` or `.bmp` ending) is shown as a
+page with that picture, titled with its file name, even with **Load Images** off. View Source has
+nothing to show for it. The size limit is that of a page (4 MB).
 
 Click a link or Tab to it and press Enter. Links with `#name` scroll to that heading on the same
 page. A `gemini://` link or address opens the Gemini window, and a `gopher://` one the [Gopher window](gopherwin.md). Links to other schemes (`mailto:`, `ftp:`) say so in the status line and do nothing. Back and
@@ -89,7 +93,7 @@ no SD card nothing is saved.
 
 ### Downloads
 
-When a page's type is not HTML, plain text or Markdown (a zip, an image, a PDF) and the status is
+When a page's type is not HTML, plain text, Markdown or a picture web shows (a zip, a PDF) and the status is
 not an error, a Save As dialog asks for the file, starting in `/sd` with the name from the address.
 The file is then fetched again (so a form's POST is sent again) and written as it arrives, with no
 size limit. The status line shows `Downloading ADDRESS... N KB` and then `Saved N KB to PATH`. The

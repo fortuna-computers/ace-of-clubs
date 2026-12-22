@@ -79,6 +79,7 @@ static struct {
     char *req_body;                 // the request in flight (a copy), kept to repeat it for a download
     size_t req_len;
     bool saving;                    // the job in flight writes a download to a file
+    bool picture;                   // the page shown is a picture: it has no source
     char save_path[256];
     web_job *job;                   // the request in flight, or NULL
     int watch_id, tick_id;
@@ -305,6 +306,7 @@ static bool show_body(const char *url, const char *type, const char *charset, co
     web_img_page(app.img, url, app.images);
     drop_load();
     app.layout_ms = 0;
+    app.picture = false;
     switch (web_kind_of(type, body, len)) {
     case WEB_HTML:
         show_html(body, len, cs);
@@ -321,6 +323,20 @@ static bool show_body(const char *url, const char *type, const char *charset, co
         if (ui_view_set_markdown(app.md, body, len) < 0)
             say("Can't show the page: %s%s", strerror(errno), "");
         return true;
+    case WEB_IMAGE: {
+        char *html = web_image_html(url);
+        if (html == NULL) {
+            say("Can't show the page: %s%s", strerror(errno), "");
+            return true;
+        }
+        web_img_page(app.img, url, true);       // asked for by its address: Load Images is not about it
+        if (web_img_give(app.img, url, body, len) < 0)
+            fprintf(stderr, "web: image %s: fetched again (%s)\n", url, strerror(errno));
+        app.picture = true;
+        show_html(html, strlen(html), "utf-8");
+        free(html);
+        return true;
+    }
     default: {
         char line[160];
         snprintf(line, sizeof line, "web can't show %s.", type);
@@ -366,6 +382,7 @@ static void show_result(web_result *res)
     }
     char type[64], charset[32];
     web_content_type(res->content_type, type, sizeof type, charset, sizeof charset);
+    web_guess_type(type, sizeof type, res->url);
     const char *body = res->body != NULL ? res->body : "";
     bool shown_ok = show_body(res->url, type, charset, body, res->body_len);
     shown(res->url, true, res->status);
@@ -769,7 +786,7 @@ static void view_source(void)
     const web_page *pg = e != NULL ? web_pages_get(app.pages, e->id) : NULL;
     const char *body = pg != NULL ? pg->body : app.src;
     size_t len = pg != NULL ? pg->len : app.src_len;
-    if (body == NULL) {
+    if (body == NULL || app.picture) {
         say("No source to show%s%s", "", "");
         return;
     }

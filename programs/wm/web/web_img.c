@@ -38,6 +38,9 @@ struct web_img {
     slot slots[JOBS];
     item conv[WEB_IMG_MAX];         // handed to the view's worker, UI_IMAGE_DONE not yet in
     int nconv;
+    char given_url[WEB_URL_MAX];    // web_img_give's picture ("" none)
+    void *given;
+    size_t given_len;
     int asked, ok, failed, cached, done;
     long long t0;
 };
@@ -93,17 +96,37 @@ void web_img_free(web_img *m)
     if (m == NULL)
         return;
     cancel_all(m);
+    free(m->given);
     free(m);
 }
 
 void web_img_page(web_img *m, const char *base, bool enabled)
 {
     cancel_all(m);
+    free(m->given);
+    m->given = NULL;
+    m->given_url[0] = '\0';
     snprintf(m->base, sizeof m->base, "%s", base);
     m->enabled = enabled;
     m->settled = m->reported = false;
     m->asked = m->ok = m->failed = m->cached = m->done = 0;
     m->t0 = now_ms();
+}
+
+int web_img_give(web_img *m, const char *url, const void *data, size_t n)
+{
+    char resolved[WEB_URL_MAX], frag[8];
+    if (web_resolve(m->base, url, resolved, sizeof resolved, frag, sizeof frag) < 0)
+        return -1;
+    void *copy = malloc(n != 0 ? n : 1);
+    if (copy == NULL)
+        return -1;
+    memcpy(copy, data, n);
+    free(m->given);
+    m->given = copy;
+    m->given_len = n;
+    snprintf(m->given_url, sizeof m->given_url, "%s", resolved);
+    return 0;
 }
 
 static void progress(web_img *m)
@@ -162,6 +185,18 @@ void web_img_request(web_img *m, const ui_view_image_req *r)
     if (r->src[0] == '\0' || web_resolve(m->base, r->src, url, sizeof url, frag, sizeof frag) < 0
         || strncmp(url, "http", 4) != 0) {      // data: and the like (web_resolve refuses most)
         answer_failed(m, r->index);
+        return;
+    }
+    // Before the cache: a reload brings new bytes.
+    if (m->given != NULL && strcmp(url, m->given_url) == 0 && m->nconv < WEB_IMG_MAX) {
+        item it = { .index = r->index, .max_w = r->max_w, .max_h = r->max_h, .url = strdup(url) };
+        if (it.url == NULL || ui_view_set_image_data(m->view, r->index, m->given, m->given_len) < 0) {
+            fprintf(stderr, "web: image %s: can't convert (%s)\n", url, strerror(errno));
+            free(it.url);
+            answer_failed(m, r->index);
+            return;
+        }
+        m->conv[m->nconv++] = it;     // counted at UI_IMAGE_DONE
         return;
     }
     size_t n = 0;

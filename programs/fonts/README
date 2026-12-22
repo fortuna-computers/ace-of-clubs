@@ -1,25 +1,31 @@
 /sys/fonts: FVF font files (fixed-width bitmap fonts for the graphics card; format in
-doc/developer/formats.md "FVF fonts"). Each has 191 characters: U+0020-U+007E and U+00A0-U+00FF,
-replacement "?". Made once on the PC (nothing here builds them), checked in as .fvf.
+doc/developer/formats.md "FVF fonts"). The replacement for a missing character is "?". Made once
+on the PC (no build does it), checked in as .fvf.
 
 fixed-6x10.fvf      X11 misc-fixed 6x10, public domain ("Public domain terminal emulator font.
                     Share and enjoy.").
                     Source: https://gitlab.freedesktop.org/xorg/font/misc-misc, 6x10.bdf
                     ($ucs-fonts: 6x10.bdf,v 1.35 2006-01-05, M. Kuhn).
-terminus-6x12.fvf   Terminus Font, 6x12 (SIL Open Font License 1.1, terminus-OFL.txt), from the
-terminus-10x20.fvf  PSF files of Debian's console-setup 1.242 (Uni3-Terminus12x6, Uni3-Terminus20x10;
-                    Terminus Font by Dimitar Toshkov Zhekov, http://terminus-font.sourceforge.net).
+terminus-6x12.fvf   Terminus Font, 6x12 and 10x20 (SIL Open Font License 1.1, terminus-OFL.txt;
+terminus-10x20.fvf  by Dimitar Toshkov Zhekov, http://terminus-font.sourceforge.net). 930 characters
+                    each: every glyph of the Terminus console fonts of Debian's console-setup 1.242
+                    (Latin, Greek, Cyrillic, punctuation, box drawing and more).
 
-How: a small Python script (Pillow) turned each font into a sheet PNG (32 characters per row,
-ink = white) and a description file, then the graphics card project's converter built the file:
+Terminus: `python3 kernel/tools/make-terminus.py` rewrites both files from
+/usr/share/consolefonts.
 
-  size 6x12
+fixed-6x10 has 191 characters (U+0020-U+007E, U+00A0-U+00FF). A small Python script (Pillow, not
+kept) turned the BDF into a sheet PNG (32 characters per row, ink = white), its glyphs placed in
+the 6x10 cell by the font's ascent, 8, and the graphics card project's converter built the file:
+
+  size 6x10
   replacement ?
   range U+0020 U+007E
   range U+00A0 U+00FF
 
-  fvf-convert terminus-6x12.png terminus-6x12.txt terminus-6x12.fvf
+  fvf-convert fixed-6x10.png fixed-6x10.txt fixed-6x10.fvf
 
-(fvf-convert is in the card repository, tools/fvf-convert; the fixed font's BDF glyphs were placed in
-the 6x10 cell by the font's ascent, 8.) Try them with `fontsmoke` (programs/tests/fontsmoke).
+(fvf-convert is in the card repository, tools/fvf-convert.)
+
+Try the fonts with `fontsmoke` (programs/tests/fontsmoke).
 Your own .fvf files go in /sd/fonts (18.5.2b).

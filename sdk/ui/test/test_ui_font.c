@@ -187,6 +187,42 @@ static void test_list(void)
     assert(ui_font_list(names, 3) == 3);
 }
 
+// The shipped Terminus files (programs/fonts, made by kernel/tools/make-terminus.py): well formed, and with
+// the punctuation text from the Internet uses, not just Latin-1.
+static void test_shipped_terminus(const char *file, int w, int h)
+{
+    char path[512];
+    const char *slash = strrchr(__FILE__, '/');
+    snprintf(path, sizeof path, "%.*s/../../../programs/fonts/%s",
+             slash != NULL ? (int)(slash - __FILE__) : 1, slash != NULL ? __FILE__ : ".", file);
+    static uint8_t b[128 * 1024];
+    FILE *f = fopen(path, "rb");
+    assert(f != NULL);
+    size_t n = fread(b, 1, sizeof b, f);
+    fclose(f);
+    assert(n > 13 && n < sizeof b && memcmp(b, "FF\1\0", 4) == 0);
+    assert(b[4] == w && b[5] == h);
+    size_t columns = b[6] | b[7] << 8, ranges = b[8], chars = 0;
+    static const uint32_t wanted[] = { '?', 'A', 0xE9, 0x2013, 0x2014, 0x2018, 0x2019,
+                                       0x201C, 0x201D, 0x2022, 0x2026, 0x20AC };
+    bool found[sizeof wanted / sizeof wanted[0]] = { false };
+    uint32_t next = 0;
+    for (size_t i = 0; i < ranges; i++) {
+        const uint8_t *r = b + 13 + 6 * i;
+        uint32_t first = r[0] | r[1] << 8 | r[2] << 16 | (uint32_t)r[3] << 24;
+        uint32_t count = r[4] | r[5] << 8;
+        assert(count > 0 && first >= next);   // sorted, no overlap
+        next = first + count;
+        chars += count;
+        for (size_t k = 0; k < sizeof wanted / sizeof wanted[0]; k++)
+            found[k] |= wanted[k] >= first && wanted[k] < next;
+    }
+    for (size_t k = 0; k < sizeof wanted / sizeof wanted[0]; k++)
+        assert(found[k]);
+    size_t stride = (columns * (size_t)w + 7) / 8;
+    assert(n == 13 + 6 * ranges + (chars + columns - 1) / columns * (size_t)h * stride);
+}
+
 int main(void)
 {
     snprintf(dir, sizeof dir, "/tmp/uifont.XXXXXX");
@@ -196,6 +232,8 @@ int main(void)
     test_bad_files();
     test_table_full();
     test_list();
+    test_shipped_terminus("terminus-6x12.fvf", 6, 12);
+    test_shipped_terminus("terminus-10x20.fvf", 10, 20);
     char cmd[96];
     snprintf(cmd, sizeof cmd, "rm -rf %s", dir);
     (void)!system(cmd);

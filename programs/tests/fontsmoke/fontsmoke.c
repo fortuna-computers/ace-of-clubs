@@ -16,6 +16,7 @@ WM_GUI_PROGRAM();
 
 #define MAX_FONTS 8
 #define SAMPLE "The quick brown fox jumps over 0123456789 {}[]() <> áéíóú ç ñ ü"
+#define PUNCT "\"quoted\" “double” ‘single’ – — … • € ™ → ≤ Ω Ж ─│┌┐"
 
 typedef struct {
     const char *path;
@@ -86,10 +87,11 @@ static void load(const char *path)
     fonts[nfonts++] = (loaded){ path, slot, 0, 0 };
 }
 
-static void line(uint8_t *buf, size_t *len, size_t cap, int *y, int font, int ch, const char *label)
+static void line(uint8_t *buf, size_t *len, size_t cap, int *y, int font, int ch, const char *label,
+                 const char *sample)
 {
     char text[160];
-    snprintf(text, sizeof text, "%s: %s", label, SAMPLE);
+    snprintf(text, sizeof text, "%s: %s", label, sample);
     int k = fc_text(buf + *len, cap - *len, 4, (int16_t)*y, (uint16_t)font, 0, FC_TRANSPARENT,
                     text, (uint16_t)strlen(text));
     if (k > 0)
@@ -105,11 +107,12 @@ static void redraw(int win)
     if (k > 0)
         len += (size_t)k;
     int y = 4;
-    line(buf, &len, sizeof buf, &y, FC_FONT_TINY5, 9, "tiny5 6x9 (built in)");
-    line(buf, &len, sizeof buf, &y, FC_FONT_FORTUNA, 14, "fortuna 7x14 (built in)");
+    line(buf, &len, sizeof buf, &y, FC_FONT_TINY5, 9, "tiny5 6x9 (built in)", SAMPLE);
+    line(buf, &len, sizeof buf, &y, FC_FONT_FORTUNA, 14, "fortuna 7x14 (built in)", SAMPLE);
     for (int i = 0; i < nfonts; i++) {
         const char *base = strrchr(fonts[i].path, '/');
-        line(buf, &len, sizeof buf, &y, fonts[i].slot, fonts[i].ch, base ? base + 1 : fonts[i].path);
+        line(buf, &len, sizeof buf, &y, fonts[i].slot, fonts[i].ch, base ? base + 1 : fonts[i].path, SAMPLE);
+        line(buf, &len, sizeof buf, &y, fonts[i].slot, fonts[i].ch, "", PUNCT);
     }
     wm_draw(win, buf, len);
 }
@@ -138,7 +141,7 @@ int main(int argc, char **argv)
         if (f != NULL)
             fclose(f);
     }
-    wm_window_spec spec = { .x = WM_PLACE_AUTO, .y = WM_PLACE_AUTO, .w = 560, .h = 150,
+    wm_window_spec spec = { .x = WM_PLACE_AUTO, .y = WM_PLACE_AUTO, .w = 560, .h = 210,
                             .background = 7, .title = "fontsmoke" };
     int win = wm_window_create(&spec);
     if (win < 0) {

@@ -77,7 +77,9 @@ height) tall; one bit per pixel, 1 is ink, the leftmost pixel in bit 7, and each
 pixel row starts on a new byte.
 
 The system ships three FVF fonts in `/sys/fonts` (`fixed-6x10`, `terminus-6x12`, `terminus-10x20`, with
-Terminus's license; how they were made: `programs/fonts/README`). Fonts of your own go to `/sd/fonts`; programs name a font by its path ([ui_font.h](gui/ui-font.md)). `fontsmoke` (in `/sd/tests` after a
+Terminus's license; how they were made: `programs/fonts/README`). The two Terminus fonts have 930
+characters (Latin, Greek, Cyrillic, punctuation such as curly quotes and dashes, box drawing);
+`fixed-6x10` has only ASCII and Latin-1 (U+00A0 to U+00FF). Any other character draws as `?`. Fonts of your own go to `/sd/fonts`; programs name a font by its path ([ui_font.h](gui/ui-font.md)). `fontsmoke` (in `/sd/tests` after a
 board run) uploads font files to slots and draws a line of text in each.
 
 ## UI art sheet

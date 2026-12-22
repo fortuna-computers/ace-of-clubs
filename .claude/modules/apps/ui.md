@@ -188,6 +188,11 @@ Short notes from the 9.2.x commit messages first, then the full entries moved fr
   tiny5 6x9 and fortuna 7x14 (misc-fixed 6x10, Terminus 6x12: the sizes Andre needs most) and
   Terminus 10x20, are converted once on the PC with the card project's `fvf-convert` and checked in as `.fvf` (no new
   build tool). Why: a generic chooser like the file dialog; file fonts are the card's existing feature.
+- **2026-12-22, Terminus with all its glyphs.** (Andre, devplan.) The two Terminus files take every
+  glyph of all the console-setup Terminus PSF files (930 characters), written directly as FVF by
+  `kernel/tools/make-terminus.py` (no Pillow or card converter). Why: with ASCII and Latin-1 only,
+  quotes and dashes in Internet text drew as `?`; the installed files need no download (the full
+  upstream Terminus has more). `fixed-6x10` keeps its 191 characters: its source is not on the PC.
 - **2026-12-20, Text themes (18.7.1).** (Andre, planning interview.) A text theme styles the content
   view of one program; it is separate from the Appearance themes (DECISIONS "Settings app (9.4f)"),
   which style the system. Store: `NAME.conf` in `/sys/etc/textthemes` (built in: light, dark,

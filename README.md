@@ -25,3 +25,7 @@ The following things are missing and I hope to implement them some day: proporti
 ## Documentation
 
 [Documentation](https://github.com/fortuna-computers/ace-of-clubs/tree/master/doc)
+
+## Schematic
+
+[![Schematic](img/schematic.png)](schematic.pdf)

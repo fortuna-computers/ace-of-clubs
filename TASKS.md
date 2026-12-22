@@ -43,6 +43,7 @@ Tasks not yet implemented. Planned: ✅ when a plan file exists. When a task is 
 
 | Task | Planned | Effort | Model |
 |---|:-:|---|---|
+| 17.20f Usenet: the list of groups shows the major ones first, then a line, then the rest. Which groups count as major is not decided yet. | | | |
 
 ### 18. Later bugs
 

@@ -1,16 +1,27 @@
 # I2C bus (task 10.1): the i2c command over <ace/i2c.h>. The DS1307 (0x68)
-# is the only device on the bus, and it is the kernel's: a program transfer
-# that succeeds can't be checked until another device is plugged in.
+# is the only device on the bus, and it is the kernel's: programs may read it
+# and write its RAM (18.20.2), which is how a successful transfer is checked.
 
 # --- the scan finds the clock and nothing else (by majority, 18.20.1); programs
-# may not talk to it.
+# read all of it and write only its RAM, at 100 kHz at most.
 $ i2c scan
 68
 $ i2c read 0x68 0 7
-i2c: 0x68: Permission denied
-? 1
+~ ([0-9a-f]{2} ){6}[0-9a-f]{2}
+$ i2c write 0x68 0x08 0xa5
+$ i2c read 0x68 0x08 1
+a5
+$ i2c write 0x68 0x08 0x5a
+$ i2c read 0x68 0x08 1
+5a
 $ i2c write 0x68 0 0
 i2c: 0x68: Permission denied
+? 1
+$ i2c write 0x68 0x3f 1 2
+i2c: 0x68: Permission denied
+? 1
+$ i2c read -s 400000 0x68 0 1
+i2c: 0x68: Invalid argument
 ? 1
 
 # --- no device answers: reads, writes, any speed

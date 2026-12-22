@@ -2,7 +2,8 @@
 
 Scan the bus, then read bytes from a device: write one register number and read
 back some bytes, in **one transaction**. The clock chip at address 0x68 belongs
-to the kernel and is refused (`EACCES`); to read the time, see
+to the kernel: programs may read it and write only its RAM
+([ace/i2c.h](../ace/ace-i2c.md)). To read the time, see
 [the time example](ex-time.md). See [ace/i2c.h](../ace/ace-i2c.md) and the
 [`i2c`](../../user/apps/shell/i2c.md) command. In Lua the same two calls are `ace.i2c_scan()` and `ace.i2c_transfer()`.
 

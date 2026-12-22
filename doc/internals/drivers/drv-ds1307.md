@@ -17,12 +17,23 @@ Kernel-internal interface (not available to programs; programs use the calls in 
 
 ## Types and constants
 
-The chip's I2C address. The kernel owns it: programs may not use it
-(<ace/i2c.h>), so the clock changes only through clock_set().
+The chip's I2C address. The kernel owns it: programs may read it and write its RAM, not
+its time and control registers (<ace/i2c.h>), so the clock changes only through clock_set().
 
 ```c fragment
 #define DS1307_I2C_ADDRESS 0x68
+#define DS1307_SPEED_MAX 100000   // Hz: the chip has no fast mode
+#define DS1307_RAM_FIRST 0x08     // 56 bytes of battery-backed RAM
+#define DS1307_RAM_LAST  0x3F
 ```
+
+| Register | Holds |
+|---|---|
+| 0x00-0x06 | the time and date, in BCD |
+| 0x07 | control (the square-wave pin) |
+| 0x08-0x3F | RAM, unused by the kernel |
+
+The chip's register pointer wraps from 0x3F to 0x00.
 
 ## ds1307_init
 

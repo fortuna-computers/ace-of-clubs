@@ -21,14 +21,17 @@ i2c write [-s HZ] ADDR BYTE...
 Numbers are C style: `0x68` is hex, `104` is decimal. `-s` sets the bus clock
 (default 100 kHz, at most 400 kHz).
 
-The kernel's own device, the clock chip at 0x68, is listed by `scan`, but
-writing to it is refused. A transfer is at most 1024 bytes.
+The kernel's own device, the clock chip at 0x68, may be read, and its 56 bytes of
+battery-backed RAM (registers 0x08-0x3F) written. Writing the time and control
+registers (0x00-0x07) or past 0x3F is refused (`Permission denied`), and it takes
+100 kHz at most (`Invalid argument` above). A transfer is at most 1024 bytes.
 
 ## Examples
 
 ```sh
 i2c scan
 i2c read 0x50 0x00 16
+i2c read 0x68 0 7          # the time, in BCD
 ```
 
 ## Oddities

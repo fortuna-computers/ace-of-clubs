@@ -1,26 +1,20 @@
 // The Ace of Clubs calls of <ace/i2c.h>: the I2C bus driver (drivers/i2c.h)
 // for programs, with the policy the driver leaves out: the standard's
-// reserved addresses, a length limit, and the kernel's own devices refused.
+// reserved addresses, a length limit, and limits on the kernel's own devices (proc_i2c_policy).
 #include <errno.h>
-#include <stdbool.h>
 
 #include "drivers/ds1307.h"
 #include "drivers/i2c.h"
+#include "proc_i2c_policy.h"
 #include <ace/i2c.h>
 
 _Static_assert(ACE_I2C_SPEED_MIN == I2C_SPEED_MIN && ACE_I2C_SPEED_MAX == I2C_SPEED_MAX,
                "ace/i2c.h speeds");
 
-// Addresses whose devices belong to kernel drivers.
-static const uint8_t kernel_owned[] = { DS1307_I2C_ADDRESS };
-
-static bool is_kernel_owned(int addr)
-{
-    for (size_t i = 0; i < sizeof kernel_owned; i++)
-        if (kernel_owned[i] == addr)
-            return true;
-    return false;
-}
+// Devices that belong to kernel drivers. The DS1307: read anything, write only its RAM.
+static const struct proc_i2c_owned kernel_owned[] = {
+    { DS1307_I2C_ADDRESS, DS1307_SPEED_MAX, DS1307_RAM_FIRST, DS1307_RAM_LAST },
+};
 
 static int fail(esp_err_t err)
 {
@@ -44,8 +38,10 @@ int proc_ace_i2c_transfer(int addr, uint32_t speed_hz, const void *tx, size_t tx
         errno = EINVAL;
         return -1;
     }
-    if (is_kernel_owned(addr)) {
-        errno = EACCES;
+    int refused = proc_i2c_check(kernel_owned, sizeof kernel_owned / sizeof kernel_owned[0], addr,
+                                 speed_hz, (const uint8_t *)tx, txlen);
+    if (refused != 0) {
+        errno = refused;
         return -1;
     }
     esp_err_t err = i2c_transfer((uint8_t)addr, speed_hz, tx, txlen, rx, rxlen);

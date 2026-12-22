@@ -586,3 +586,4 @@ What the shell (3) needs from the kernel.
 - [x] 18.19 Window manager bugs; done 2026-12-21.
 - [x] 18.20.1 `i2c scan` no longer lists phantom devices: `ace_i2c_scan` probes each address up to 5 times and lists it on 3 answers (`proc_ace_i2c.c`); 40 of 40 scans show only 0x68; done 2026-12-21.
 - [x] 18.20 I2C bugs; done 2026-12-21.
+- [x] 18.20.2 programs read the DS1307 and write its RAM 0x08-0x3F (`proc/proc_i2c_policy.[ch]`, `proc_ace_i2c.c`, `i2c.t`); done 2026-12-22.

@@ -11,9 +11,12 @@
 
 #include "esp_err.h"
 
-// The chip's I2C address. The kernel owns it: programs may not use it
-// (<ace/i2c.h>), so the clock changes only through clock_set().
+// The chip's I2C address. The kernel owns it: programs may read it and write its RAM, not
+// its time and control registers (<ace/i2c.h>), so the clock changes only through clock_set().
 #define DS1307_I2C_ADDRESS 0x68
+#define DS1307_SPEED_MAX 100000   // Hz: the chip has no fast mode
+#define DS1307_RAM_FIRST 0x08     // 56 bytes of battery-backed RAM
+#define DS1307_RAM_LAST  0x3F
 
 // Check that the chip answers on the I2C bus (i2c_init() first). Call once
 // at boot. ESP_ERR_NOT_FOUND if no chip answers.

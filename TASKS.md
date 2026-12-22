@@ -54,8 +54,6 @@ Bugs Andre reports one by one, grouped by application: an application is a row `
 | &nbsp;&nbsp;&nbsp;18.8.2c Add VDE 2.66 to drive C:, set up for VT100 with its `VINST` under our `cpm` (split from 18.8.2a). Every copy found is compressed: `vde266.lbr` of the Walnut Creek CD (`lambda/soundpot/p/`) is CRUNCH 2 (`.?Z?`), whose large members a plain LZW decoder gets wrong once the table fills; the `enterprs/cpm/utils/s/` copy is crLZH (`.?Y?`). Needs a way to unpack: a crLZH or a correct CRUNCH 2 decoder, or an uncruncher run under `cpm`. | | M | |
 | 18.12 Web browser | | | — |
 | 18.13 RSS reader | | | — |
-| 18.20 I2C bugs | | | — |
-| &nbsp;&nbsp;&nbsp;18.20.2 Programs may read the clock chip at 0x68 and write its RAM (0x08-0x3F); today every transfer to it is EACCES (drivers.md "Programs read the DS1307 and write its RAM (18.20.2)"). | `i2c-clock-read.md` | S |
 
 
 # Far future

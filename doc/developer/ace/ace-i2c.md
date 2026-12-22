@@ -2,7 +2,7 @@
 
 The I2C bus (SDA on GPIO 8, SCL on GPIO 9), shared by every program and the kernel. Each call is **one whole transaction**: no other program's (or the kernel's) can come between its bytes, so a register write followed by a read is safe as one `ace_i2c_transfer`. The bus is machine-wide: nothing stops two programs from driving the same device.
 
-The kernel's own device, the DS1307 clock at address 0x68, is refused (`EACCES`): set the time with `clock_settime` instead. See also the [`i2c`](../../user/apps/shell/i2c.md) command. Every call returns -1 and sets `errno` on failure. In Lua, a failure gives `nil, message, errno`, as `io.open` does. The window version is [I2C Bus](../../user/apps/gui/i2cgui.md).
+The kernel's own device, the DS1307 clock at address 0x68, may be read (any register) and its 56 bytes of battery-backed RAM, registers 0x08-0x3F, written; a write to the time or control registers (0x00-0x07), or one that runs past 0x3F, is `EACCES` (set the time with `clock_settime`), and a transfer faster than 100 kHz is `EINVAL`. The RAM is shared by all programs, with no allocation or locking; the kernel does not use it. See also the [`i2c`](../../user/apps/shell/i2c.md) command. Every call returns -1 and sets `errno` on failure. In Lua, a failure gives `nil, message, errno`, as `io.open` does. The window version is [I2C Bus](../../user/apps/gui/i2cgui.md).
 
 Limits: addresses `ACE_I2C_ADDR_MIN` (0x08) to `ACE_I2C_ADDR_MAX` (0x77); clock `ACE_I2C_SPEED_MIN` (10 kHz) to `ACE_I2C_SPEED_MAX` (400 kHz); `ACE_I2C_LEN_MAX` (1024) bytes each way.
 
@@ -33,7 +33,7 @@ With the device at `addr` (7 bits): writes `txlen` bytes from `tx` and then, wit
 
 ### Return value
 
-0, or -1 with `EINVAL` (address or speed out of range, both lengths 0, a length over the limit), `EACCES` (the kernel's device), `ENXIO` (no device answers, or it refused a byte), `ETIMEDOUT` (the device held the clock too long), `ENODEV` (the bus did not start at boot) or `EIO`.
+0, or -1 with `EINVAL` (address or speed out of range, both lengths 0, a length over the limit, the clock above 100 kHz), `EACCES` (a write to the clock's time or control registers), `ENXIO` (no device answers, or it refused a byte), `ETIMEDOUT` (the device held the clock too long), `ENODEV` (the bus did not start at boot) or `EIO`.
 
 ### Notes
 

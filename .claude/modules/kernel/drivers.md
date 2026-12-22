@@ -43,7 +43,7 @@ DAT1/DAT2 are unused in SPI mode and not wired (the breakout pulls them up); 4-b
 
 ## Real-time clock driver (`kernel/drivers/ds1307/`)
 
-- The DS1307 at I2C address `0x68` (`DS1307_I2C_ADDRESS`, refused to programs), 100 kHz (the chip has no fast mode), through the [I2C bus driver](#i2c-bus-driver-kerneldriversi2c). Interface in `kernel/drivers/ds1307.h`: `ds1307_init()` (probe, after `i2c_init()`; `ESP_ERR_NOT_FOUND` if no chip answers), `ds1307_get(struct tm *)`, `ds1307_set(const struct tm *)`. Mechanism only: the system clock is the [clock](clock.md) module's job.
+- The DS1307 at I2C address `0x68` (`DS1307_I2C_ADDRESS`, programs read it and write its RAM), 100 kHz (the chip has no fast mode), through the [I2C bus driver](#i2c-bus-driver-kerneldriversi2c). Interface in `kernel/drivers/ds1307.h`: `ds1307_init()` (probe, after `i2c_init()`; `ESP_ERR_NOT_FOUND` if no chip answers), `ds1307_get(struct tm *)`, `ds1307_set(const struct tm *)`. Mechanism only: the system clock is the [clock](clock.md) module's job.
 - Named `ds1307_*`, not `rtc_*`: ESP-IDF already has a global `rtc_init()` (the S3's internal RTC power domain).
 - "Never set" = the CH (clock halt) bit is set, which a new chip or a flat coin cell has (registers `80 00 00 01 01 01 00`), or a register holds no valid date; `ds1307_get()` then gives `ESP_ERR_INVALID_STATE` and logs the raw registers.
 - The time is read in one 7-byte transfer (the chip latches it at the start, so fields can't tick over midway) and written in one, with CH clear and 24-hour mode; the weekday register is computed from the date. Reading also accepts 12-hour mode.
@@ -74,10 +74,10 @@ Task 10.1 (DECISIONS 2026-12-06, "I2C bus").
 - **Program interface** `sdk/include/ace/i2c.h`, wrappers in `kernel/proc/proc_ace_i2c.c` (the policy the driver leaves out):
   - `ace_i2c_transfer(addr, speed_hz, tx, txlen, rx, rxlen)`, `speed_hz` 0 = 100 kHz; `ace_i2c_scan(found, max)`: addresses 0x08..0x77 that answer, the count returned (may exceed `max`).
   - Limits: `ACE_I2C_ADDR_MIN` 0x08 / `MAX` 0x77 (the standard's reserved ranges refused), `ACE_I2C_SPEED_MIN`/`MAX` (checked equal to the driver's), `ACE_I2C_LEN_MAX` 1024 each way.
-  - errno: EINVAL bad address, speed or length; EACCES the kernel's devices (table `kernel_owned[]`: `DS1307_I2C_ADDRESS`); ENXIO no answer or NACK; ETIMEDOUT; ENODEV no bus; EIO other.
+  - errno: EINVAL bad address, speed or length; EACCES and the device's EINVAL (too fast) from the `kernel_owned[]` table in `proc_ace_i2c.c`, checked by `proc/proc_i2c_policy.[ch]` (host test); ENXIO no answer or NACK; ETIMEDOUT; ENODEV no bus; EIO other.
   - Machine-wide, like the SD calls: nothing stops two programs driving the same device.
 - **`i2c` command** (`programs/sh/i2c/`): `i2c scan` (one hex address per line), `i2c read [-s HZ] ADDR [REG] COUNT` (hex, 16 a line), `i2c write [-s HZ] ADDR BYTE...`; numbers C style (`0x68`). Exit 1 on a bus error, 2 on bad arguments.
-- Checked on the board (`test/board/i2c.t`): the DS1307 is the only device, so a successful program transfer is not checked yet. Provisional choices in OPEN_QUESTIONS ("I2C").
+- Checked on the board (`test/board/i2c.t`): the DS1307 is the only device; a successful transfer is checked on its RAM (18.20.2). Provisional choices in OPEN_QUESTIONS ("I2C").
 - Later: Lua bindings (5.2), the broader external I/O port (10.2).
 
 ## Decisions

@@ -219,6 +219,10 @@ TESTS += test_proc_shebang
 test_proc_shebang_SRC   = proc/test/test_proc_shebang.c proc/proc_shebang.c
 test_proc_shebang_FLAGS = -I . -I proc
 
+TESTS += test_proc_i2c_policy
+test_proc_i2c_policy_SRC   = proc/test/test_proc_i2c_policy.c proc/proc_i2c_policy.c
+test_proc_i2c_policy_FLAGS = -I . -I proc
+
 TESTS += test_proc_env
 test_proc_env_SRC   = proc/test/test_proc_env.c proc/proc_env.c
 test_proc_env_FLAGS = -I . -I proc

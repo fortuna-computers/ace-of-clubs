@@ -10,7 +10,7 @@
 
 static const char *TAG = "ds1307";
 
-#define DS1307_SPEED I2C_SPEED_STANDARD   // the chip has no fast mode
+#define DS1307_SPEED DS1307_SPEED_MAX
 
 static bool found;
 

@@ -54,6 +54,7 @@ Solitaire = /sys/games/solitaire
 
 [Emulators]
 CP/M = /sys/wm/term /sys/sh/cpm
+CP/M (slow) = /sys/wm/term /sys/sh/cpm -m 4
 Frotz = /sys/wm/frotz
 CHIP-8 = /sys/wm/chip8
 

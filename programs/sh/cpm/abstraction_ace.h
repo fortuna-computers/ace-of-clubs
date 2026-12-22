@@ -15,7 +15,13 @@
 #include <termios.h>
 #include <time.h>
 #include <unistd.h>
-#define millis() clock() / 1000
+
+/* RunCPM's speed limiter (-m) needs a wall clock: here clock() is the process's CPU time. */
+static unsigned long millis(void) {
+    struct timespec now;
+    clock_gettime(CLOCK_MONOTONIC, &now);
+    return now.tv_sec * 1000UL + now.tv_nsec / 1000000L;
+}
 
 #define HostOS 0x02
 
@@ -699,9 +705,7 @@ static int _kbhit(void) {
         return 1;
     /* MBASIC and friends ask once per statement; a poll() system call each time slows the
        emulation to a crawl, so look at the keyboard at most every 10 ms. */
-    struct timespec now;
-    clock_gettime(CLOCK_MONOTONIC, &now);
-    long ms = now.tv_sec * 1000L + now.tv_nsec / 1000000L;
+    long ms = (long)millis();
     if (ms - _last_poll_ms < 10)
         return 0;
     _last_poll_ms = ms;

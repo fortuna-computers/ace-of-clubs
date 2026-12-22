@@ -335,4 +335,4 @@ Provisional choices made in code or tests, waiting for a decision.
 
 
 ## CP/M slow speed (18.8.6)
-- Provisional: the Start menu's `CP/M (slow)` runs `cpm -m 2` (`programs/etc/start.menu`), about half of flat out, not yet tried with CatChum. `-m` takes 1 to 20.
+- Provisional: the Start menu's `CP/M (slow)` runs `cpm -m 4` (`programs/etc/start.menu`), about an eighth of flat out, not yet tried with CatChum. `-m` takes 1 to 20.

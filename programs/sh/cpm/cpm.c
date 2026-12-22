@@ -20,6 +20,12 @@
 #define SD_FIRST ROM_DRIVES       // E:
 #define SD_USER_DRIVES_FIRST 5    // F:
 
+// -m MHZ: every (MHZ * this) instructions RunCPM sleeps out its 10 ms slice. The sleep ends on
+// a FreeRTOS tick, so a slice lasts 20 ms here: measured with a Z80 loop of known T-states
+// (6.5 per instruction), 3000 makes -m the speed of a real Z80. 60000 must fit uint16.
+#define INSTRUCTIONS_PER_SLICE_PER_MHZ 3000
+#define MHZ_MAX 20
+
 const char *cpm_drive_root[CPM_DRIVES];
 uint16 cpm_ro_drives;
 
@@ -70,10 +76,23 @@ static int setup_sd_drives(void) {
     return 0;
 }
 
+// The MHZ of "cpm [-m MHZ]", 0 without the option, -1 on a bad command line.
+static int parse_mhz(int argc, char **argv) {
+    if (argc == 1)
+        return 0;
+    if (argc != 3 || strcmp(argv[1], "-m") != 0)
+        return -1;
+    char *end;
+    long mhz = strtol(argv[2], &end, 10);
+    if (end == argv[2] || *end != '\0' || mhz < 1 || mhz > MHZ_MAX)
+        return -1;
+    return (int)mhz;
+}
+
 int main(int argc, char **argv) {
-    (void)argv;
-    if (argc != 1) {
-        fprintf(stderr, "usage: cpm\n");
+    int mhz = parse_mhz(argc, argv);
+    if (mhz < 0) {
+        fprintf(stderr, "usage: cpm [-m MHZ]\n");
         return 2;
     }
     for (int d = 0; d < ROM_DRIVES; d++) {
@@ -92,5 +111,6 @@ int main(int argc, char **argv) {
     else
         fprintf(stderr, "cpm: no SD card, drive E: unavailable\n");
     mask8bit = 0xff;                   // all 8 bits reach the console: CP437 (18.8.5)
+    cpuDelayInstructions = mhz * INSTRUCTIONS_PER_SLICE_PER_MHZ;   // 0: flat out
     return runcpm_main(argc, argv);
 }

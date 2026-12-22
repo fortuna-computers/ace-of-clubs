@@ -9,7 +9,7 @@ Behavior: `doc/user/apps/shell/cpm.md` (written by 14.26b).
 - `programs/sh/cpm/cpm.c`: the program. Includes `runcpm/main.c` with `main` renamed
   `runcpm_main`, fills the drive table (`cpm_drive_root`, `cpm_ro_drives`): A:-D: from `/sys/cpm`,
   E: created on the SD card (the old B: renamed to it), F:-P: where the folder exists; sets the
-  start drive (`currentDrive`); runs.
+  start drive (`currentDrive`); `-m MHZ` (RunCPM's `cpuDelayInstructions`); runs.
 - `programs/sh/cpm/abstraction_ace.h`: RunCPM's host layer, from `abstraction_posix.h`:
   `_hostpath` (drive letter -> folder), files, directory search (`_findlist`: opendir, sorted),
   raw console, arrow and editing keys to WordStar's (`_key_map`), Ctrl-] to leave, `_kbhit` rate limit (10 ms), `RW` for the FCB's drive, CP437 output and bare LF as `ESC D` (`_putch`, 18.8.5).
@@ -88,7 +88,8 @@ Behavior: `doc/user/apps/shell/cpm.md` (written by 14.26b).
 
 - **2026-12-22, CP/M speed limit (18.8.6).** (Andre, planning interview.) Games run too fast, so
   `cpm -m MHZ` limits the speed (RunCPM's own limiter) and the Start menu gets `CP/M (slow)`
-  (`-m 2`) beside `CP/M`; CP/M stays in `term`. A number rather than a slow flag, so a
+  (`-m 4`) beside `CP/M`; CP/M stays in `term`. MHZ is a real Z80's clock: flat out measured
+  about 30 MHz (planning assumed 4), so the slow entry went from 2 to 4 (Andre). A number rather than a slow flag, so a
   `/sd/etc/start.menu` line can pick another speed. Rejected (Andre's idea replaced them): a GUI
   app `/sys/wm/cpm` with menus, either driving `cpm` on a pty over a control pipe or with the
   emulator linked in: a new program and interface to change one number. Given up: changing speed

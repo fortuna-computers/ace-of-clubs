@@ -331,3 +331,31 @@ def test_ctrl_c_is_cpms_and_ctrl_close_bracket_leaves(b):
     b.quiet(0.3)
     out, status = b.run("echo ok")
     assert out == ["ok"] and status == 0, (out, status)
+
+
+def test_speed_option_usage(b):
+    for args in ("-m", "-m 0", "-m 21", "-m x", "-m 2x", "x"):
+        out, status = b.run(f"cpm {args}")
+        assert out == ["usage: cpm [-m MHZ]"] and status == 2, (args, out, status)
+
+
+def time_loop(b, args, iterations):
+    """Seconds an empty MBASIC FOR loop takes under `cpm args`."""
+    start = b.uart.size()
+    b.send(f"cpm {args}\r")
+    b.wait_for(r"E0>", 20, start=start)
+    cpm(b, "MBASIC\r", r"Ok", start, timeout=60)
+    before = time.time()
+    # "DONE" is printed in two pieces, so the typed line's echo cannot match it.
+    cpm(b, f'FOR I=1 TO {iterations}:NEXT:PRINT "DO";"NE"\r', r"DONE", start, timeout=60)
+    took = time.time() - before
+    cpm(b, "SYSTEM\r", r"E0>", start)
+    leave(b, start)
+    return took
+
+
+@guarded
+def test_speed_option_slows_the_emulator(b):
+    flat = time_loop(b, "", 2000)
+    slow = time_loop(b, "-m 1", 2000)
+    assert slow > 2 * flat, (flat, slow)

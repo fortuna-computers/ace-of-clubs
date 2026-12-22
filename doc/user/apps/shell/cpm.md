@@ -5,12 +5,14 @@ Runs CP/M 2.2 in the terminal, on the RunCPM emulator (a Z80 and CP/M's BDOS wri
 ## Synopsis
 
 ```
-cpm
+cpm [-m MHZ]
 ```
 
 ## Description
 
-`cpm` takes no arguments (anything else prints `usage: cpm` and exits with 2). It
+`cpm` runs as fast as it can, or with `-m MHZ` at about the speed of a Z80 of that clock, a
+whole number from 1 to 20 (see [Speed](#speed)); any other argument prints
+`usage: cpm [-m MHZ]` and exits with 2. It
 starts the emulator in the current terminal and shows CP/M's command prompt, `E0>`
 (drive E:, user 0). The terminal is in raw mode while it runs: every key, Ctrl-C and
 Ctrl-S included, goes to CP/M, and VT100/ANSI sequences pass through to the
@@ -74,7 +76,13 @@ on the current drive gets them from the drive it was loaded from.
 `DIR A:` to `DIR D:` show the rest. `TYPE A:README.TXT` shows a short guide to the
 drives and leaving. From the shell, `ls /sys/cpm/B/0` lists the same
 files. The terminal window is the best place to run it: `Start` > `Emulators` > `CP/M`
-opens `cpm` in one.
+opens `cpm` in one, and `CP/M (slow)` below it opens `cpm -m 4`, for games made for a slower
+machine. For another speed, add a line to `/sd/etc/start.menu`:
+
+```
+[Emulators]
+CP/M (2 MHz) = /sys/wm/term /sys/sh/cpm -m 2
+```
 
 ### Characters above 127
 
@@ -122,8 +130,13 @@ that, MBASIC echoed the deleted character instead of erasing it.
 
 ### Speed
 
-The emulator runs a 30000-iteration `FOR` loop in MBASIC in about 3 seconds, about as
-fast as a 4 MHz Z80.
+Flat out, the emulator is about as fast as a 30 MHz Z80: a 30000-iteration `FOR` loop in
+MBASIC takes about 3 seconds. Games written for the machines of the time run far too fast.
+
+`-m MHZ` limits it: `cpm -m 4` runs like a 4 MHz Z80. The speed is approximate (the emulator
+counts instructions, not clock cycles) and moves in steps of 20 ms, running a batch of
+instructions and then sleeping. Waiting for a key is not affected. A CP/M program that sets
+the speed itself (RunCPM's BDOS call 254) overrides `-m`.
 
 ### Internal command processor
 

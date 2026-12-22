@@ -42,3 +42,4 @@ Plan: `weather.md` (17.17a-e).
     Fetching goes through `http_fetch` (17.15b); JSON goes through cJSON (17.15a).
   - **Times** are shown in the place's own time zone (the API's `utc_offset_seconds`), not
     the board's: Andre looks at destinations.
+- **2026-12-21, The feels-like number is text in Terminus 10x20 (9.15d).** (Andre.) A small widget (`feels_proc`) draws it in `/sys/fonts/terminus-10x20.fvf`, the largest font the system has (built-in fonts stop at 7x14), twice 1 px apart for bold (as `ui_code` does); it falls back to font 0 if the font cannot load (logged by `ui_font_load`). A missing value's en dash shows as `-` (the font has no U+2013). The `wx_digit_*` images are gone from `sheet.txt`.

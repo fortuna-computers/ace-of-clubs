@@ -321,3 +321,13 @@ Provisional choices made in code or tests, waiting for a decision.
 - **`ui_view_load_html` memory (18.16.5a).** The load copies the text, so old page + copy + new page are in memory at once (a 1 MB page failed with ENOMEM once in `uitest`); `ui_exit` with a job pending leaves the pending count stale (`sdk/ui/view/view_worker.c`; no program does that). Install and destroy block for up to one relayout (18.16.5b).
 - **wiki's JSON parse and clean stay on the main thread** (0.8 s on Brazil): the next suspect if the 18.11.1 hang returns.
 - **The view worker's 32 KB stack with pictures (18.16.6, 18.16.7).** `img_convert` runs there for mail, mdview, Help, wiki, web, rss, news, gopherwin and gemini; JPEGDEC and spng allocate on the heap and the board tests passed, but huge images were not tried (`wiki.t` and `web.t` do not load big pictures). Provisional: keep 32 KB (`STACK_BYTES` in `view_worker.c`); raise it if a decode faults.
+
+## Usenet and NNTP (17.20)
+- **Port 563 is implicit TLS for every `mail_conn` user.** `doc/developer/lib-mail.md`'s IMAP and SMTP paragraphs still say "any other port is plain"; an IMAP or SMTP server on 563 would now start with TLS (unlikely). Provisional: leave it; fix the paragraphs when `lib-mail.md` is next touched (`mconn_implicit_tls`, `sdk/mail/mail_conn.c`).
+- **Quoted lines render as `>> text`** (no space between markers). Fine for `ui_view`; not checked on the card (`programs/wm/usenet/article.c`).
+- **`usenet`'s 40 KB stack and peak heap are not measured**; the whole reading flow and posting against a real server are hand checks (COVERAGE).
+
+## CP/M games on the ROM drives (18.8.2a)
+- **CatChum started from E: does not find `CATCHUM.DAT`** ("CatChum not configured", "Unable to link to CATCONF.COM"): the retry in `_ace_open` (previous section) does not cover how it looks for it. Started from D: it runs (docs say so). Andre's call on the emulator.
+- **Ladder writes high scores to `LADDER.DAT` on read-only D:** after a game; not tried.
+

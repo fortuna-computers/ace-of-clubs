@@ -106,6 +106,7 @@ Moved from DECISIONS.md (2026-12-13); new entries for this module go here.
   click never kills one. Logged as `force close: <name> (pid N)`.
 - **2026-12-21, Terminal at the top of the Start menu (18.3.2).** (Andre.) Terminal leaves `[Programming]` and becomes the first top-level entry of `programs/etc/start.menu`, with a separator under it (a one-entry `[Terminal]` submenu would cost a click for nothing). Plan: `start-menu-terminal.md`.
 - **2026-12-21, New windows are moved to fit the screen (18.19.1).** (Andre.) The card's cascade puts a window that does not fit at x = y = 24 anyway, so wide ones ran off the right edge. The WM moves a newly placed window left and up until it fits; windows dragged by hand are left alone, and the card stays as it is (the WM already corrects its placements for the bar). A window's size is its program's business: `ftpwin` and `frotz` limit theirs as the other programs do, so Frotz opens with about 78 columns instead of 80.
+- **2026-12-21, Title-bar boxes are 11 px wide and 2 px closer (9.15).** (Andre.) His redrawn art has the minimize, maximize, restore and close boxes 11x10 (`sheet.txt` said 10x10 and the import cut a column). The boxes step by a bar height minus 2 (`BOX_PULL` in `wm_windows.c`); the close box keeps its place at the right, the others move right. `box_left()`/`boxes_w()` serve drawing, button zones, title room, and the double-click test (`wm_on_title` takes the boxes' width in pixels). The menu bar's buttons over a maximized window keep their one-bar-height spacing.
 
 ## Open questions
 

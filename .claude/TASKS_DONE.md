@@ -521,6 +521,7 @@ What the shell (3) needs from the kernel.
 
 ### 18. Later bugs
 
+- [x] 18.18.1 Double-clicking a file in the file manager reset the board: `posix_spawn` loads the program and its libraries on the caller's stack and overflowed `files`' 8 KB under the UI callback ("A stack overflow in task files"); `files`, `ide` and `settings` get 16 KB stacks (`kernel/main/rom.cmake`); `getting-started-sdk.md` "The stack"; done 2026-12-21.
 - [x] 18.11.3a `ui_view_set_link_check` (`sdk/ui/view/ui_view.c`: links the program won't follow drawn in the text theme's new `link_off` color, `UI_COLOR_TEXT_DISABLED` without a theme), key `link_off` in `ui_texttheme.c` and the built-in themes, "Inactive link" row and preview sample in View > Theme...; host tests in `test_ui_view.c`, `test_ui_theme.c`; done 2026-12-21.
 - [x] 18.11.3b `wiki` marks the links it won't follow (`WIKI_LINK_SKIP`: red links, non-file namespaces) inactive with `ui_view_set_link_check` (`link_active` in `programs/wm/wiki/wiki.c`); done 2026-12-21.
 - [x] 18.11.3 Links the Wikipedia app won't follow are drawn in another color (a, b above); done 2026-12-21.

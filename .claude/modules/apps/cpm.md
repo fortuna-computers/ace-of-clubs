@@ -73,6 +73,7 @@ Behavior: `doc/user/apps/shell/cpm.md` (written by 14.26b).
   unpacked `.COM` files are what is committed); `.arc`/`.ark` by `nomarch` (Debian package, installed
   by Andre). VDE is set up for VT100 with its own `VINST` under our `cpm` on the board.
 - **2026-12-21, README on drive A: (18.8.4).** (Andre.) `A:README.TXT` (CRLF, Ctrl-Z, at most 64 columns, about one screen): what is on each drive, E: as your writable drive, how to change drive and leave, and a pointer to Help's `cpm` page, which stays the reference. No start banner change. 18.8.2a adds its programs to it. Plan: `cpm-readme.md`.
+- **2026-12-21, CP/M software on the ROM drives (18.8.2a).** (Andre.) Added NSWEEP 2.07, F83 Forth 2.1.0 (with its source and example blocks), Ladder, CatChum and Sargon Chess (z80playground port, renamed `SARGON.COM`); credits in `disk/SOURCES.md`. VDE is split off to 18.8.2c: every VDE 2.66 copy is CRUNCH 2 or crLZH, and a scratchpad LZW decoder went wrong on large members (CRUNCH 2 apparently reassigns table entries). Files keep the archives' names (`NSWEEP.COM`, not `NSWP207.COM`); F83 leaves out `EXPAND80.BLK` and its docs, NSWEEP its `.HLP` and `S.DOC`. Quit keys: NSWEEP `X`, F83 `BYE`, Ladder `E` on its menu, Sargon `N` to both questions (sent as bare keys: an Enter answers the second), CatChum has none (Ctrl-]).
 
 ## Open
 

@@ -151,6 +151,24 @@ static void test_rects(void)
     assert(normal.w - big.left - big.right == 200 && normal.h - big.top - big.bottom == 100);
 }
 
+// A new window moved to fit the work area (18.19.1).
+static void test_fit(void)
+{
+    wm_rect work = { 0, 18, 640, 462 };
+    wm_rect r = wm_fit((wm_rect){ 24, 24, 300, 200 }, work);   // fits: unchanged
+    assert(r.x == 24 && r.y == 24 && r.w == 300 && r.h == 200);
+    r = wm_fit((wm_rect){ 24, 24, 628, 200 }, work);           // too far right
+    assert(r.x == 12 && r.y == 24);
+    r = wm_fit((wm_rect){ 24, 300, 300, 200 }, work);          // too far down
+    assert(r.x == 24 && r.y == 280);
+    r = wm_fit((wm_rect){ 400, 400, 300, 200 }, work);         // both
+    assert(r.x == 340 && r.y == 280);
+    r = wm_fit((wm_rect){ 24, 24, 700, 200 }, work);           // wider than the work area
+    assert(r.x == 0 && r.w == 700);
+    r = wm_fit((wm_rect){ 24, 24, 300, 500 }, work);           // higher
+    assert(r.y == 18 && r.h == 500);
+}
+
 // Modal dialogs (task 9.2.12a): placement and the chain's top.
 static void test_modal(void)
 {
@@ -217,6 +235,7 @@ int main(void)
     test_mru();
     test_switcher();
     test_rects();
+    test_fit();
     test_modal();
     printf("test_wm_states: all passed\n");
     return 0;

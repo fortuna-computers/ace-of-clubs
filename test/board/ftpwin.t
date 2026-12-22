@@ -38,7 +38,7 @@ $ lua /sd/tests/ftpserv.lua 5401 ftproot -once > LOG & sleep 2
 $ lua h.lua a
 $ lua /sd/tests/bt.lua wait-window '127.0.0.1 - FTP'
 ...
-~ window \d+: client \d+, .* "127.0.0.1 - FTP"
+~ window \d+: client \d+, (\d|1[0-4]),\d+ 624x\d+.* "127.0.0.1 - FTP"
 ...
 
 # --- the window goes with the program; then the log, the server's LOG and the config

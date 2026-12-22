@@ -8,6 +8,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <wm_client.h>
 
 #include "ui.h"
 #include "ui_theme.h"
@@ -214,8 +215,16 @@ int zui_open(const char *title)
         fprintf(stderr, "frotz: can't reach the window manager: %s\n", strerror(errno));
         return -1;
     }
-    z.win = ui_window_new(title, WIN_W, WIN_H, UI_RESIZABLE);
-    z.screen = z.win ? zs_new(z.win, 0, 0, WIN_W, WIN_H, 0) : NULL;
+    int w = WIN_W, h = WIN_H;
+    const wm_info *scr = wm_screen();
+    if (scr != NULL) {
+        if (w > scr->width - 16)
+            w = scr->width - 16;
+        if (h > scr->height - 64)
+            h = scr->height - 64;
+    }
+    z.win = ui_window_new(title, w, h, UI_RESIZABLE);
+    z.screen = z.win ? zs_new(z.win, 0, 0, w, h, 0) : NULL;
     if (z.screen == NULL) {
         fprintf(stderr, "frotz: can't build the window: %s\n", strerror(errno));
         ui_exit();

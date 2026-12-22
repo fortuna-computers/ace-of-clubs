@@ -524,6 +524,7 @@ On purpose, or not possible from the UART:
 No NNTP server on the board. Without the WM it exits 1; with no `[usenet]` server the Options dialog opens and the status line says "No server set up"; with a refused port and a subscribed group in `.newsrc` the window stays and the connection error is on the status line (and `.newsrc` is untouched); with no subscribed group the line says "No groups". Left out: the Subscribe dialog (a menu item), the group list, the thread tree, the article and the article window of New post and Follow-up (menu items: no key injection on the board; by hand).
 
 ## Checks by hand
+- Wide windows (18.19.1): open `ide`, `news`, `ftpwin`, `frotz`: the close box is visible; dragging a window partly off the screen still works.
 - Frotz Theme dialog (18.9.3): open `frotz` with a story, View > Theme..., Cancel, close. It must not reboot (frotz overflowed its 8 KB stack at 9.8 KB peak; now 16 KB). `bt.lua` cannot click a menu, so the battery cannot cover it.
 - Terminal window (18.7.2): type and erase with Backspace in the terminal; the line must not flicker (the battery cannot see the screen).
 - Start menu (18.3.2): press F10 or click the Start button; Terminal is the first entry, with a separator under it, and it opens a terminal. `wm.t` does not look at the menu.

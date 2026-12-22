@@ -98,6 +98,8 @@ int wm_window_state(uint16_t win, uint8_t state);
 A window has a **client part**, the area the program draws in; the window
 manager adds the frame. Fields left out of a designated initializer are 0, so
 set `x` and `y` to `WM_PLACE_AUTO` to let the window manager place the window.
+A window placed this way that would run off the screen is moved left and up until
+it fits (one larger than the screen starts at the left, below the bar).
 
 - `wm_window_create` makes a window. A `WM_EV_GEOMETRY` and then Expose events
   follow. The window manager draws the frame and title.

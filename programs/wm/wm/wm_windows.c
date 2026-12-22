@@ -851,20 +851,20 @@ void win_configured(uint16_t id, wm_rect outer)
     win_t *w = win_find(id);
     if (w == NULL)
         return;
-    if (outer.y < wm_bar_h()) {   // placed or dragged into the bar's strip: back below it
-        outer.y = below_bar(outer.y);
+    // Unknown until now: the card has just placed a new window (a drag by hand comes later).
+    bool first = w->outer.w == 0 && !w->popup && w->state == WM_STATE_NORMAL;
+    wm_rect at = outer;
+    if (at.y < wm_bar_h())   // placed or dragged into the bar's strip: back below it
+        at.y = below_bar(at.y);
+    if (first)   // moved to fit the screen; before even_x, which moves 1 pixel at most
+        at = wm_fit(at, work_area());
+    if (!off_screen(w) && w->state == WM_STATE_NORMAL)   // placed or dragged to an odd client x
+        at = even_x(w, at);
+    if (at.x != outer.x || at.y != outer.y) {
+        outer = at;
         wm_cmd c = { 0 };
         WM_CMD(c, fc_configure_window, id, outer.x, outer.y, outer.w, outer.h);
         wm_cmd_flush(&c);
-    }
-    if (!off_screen(w) && w->state == WM_STATE_NORMAL) {   // placed or dragged to an odd client x
-        wm_rect even = even_x(w, outer);
-        if (even.x != outer.x) {
-            outer = even;
-            wm_cmd c = { 0 };
-            WM_CMD(c, fc_configure_window, id, outer.x, outer.y, outer.w, outer.h);
-            wm_cmd_flush(&c);
-        }
     }
     set_outer(w, outer);
     if (win_hidden(w) && outer.x < wm_screen_now.width) {   // placed on screen: off it again

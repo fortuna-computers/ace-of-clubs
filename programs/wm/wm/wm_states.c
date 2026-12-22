@@ -142,6 +142,20 @@ bool wm_on_title(int outer_w, int x, int y, int edge, int title_h, int shadow_w,
         && y >= edge && y < edge + title_h;
 }
 
+wm_rect wm_fit(wm_rect outer, wm_rect work)
+{
+    int x = outer.x, y = outer.y;
+    if (x + outer.w > work.x + work.w)
+        x = work.x + work.w - outer.w;
+    if (y + outer.h > work.y + work.h)
+        y = work.y + work.h - outer.h;
+    if (x < work.x)
+        x = work.x;
+    if (y < work.y)
+        y = work.y;
+    return (wm_rect){ (int16_t)x, (int16_t)y, outer.w, outer.h };
+}
+
 // ---- Modal dialogs ----------------------------------------------------------
 
 wm_rect wm_center_over(wm_rect over, int w, int h, wm_rect work)

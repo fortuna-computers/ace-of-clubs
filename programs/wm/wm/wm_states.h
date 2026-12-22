@@ -94,6 +94,11 @@ wm_rect wm_reframe(wm_rect outer, FcInsets old, FcInsets now, int bar_h);
 // title bar.
 bool wm_on_title(int outer_w, int x, int y, int edge, int title_h, int shadow_w, int boxes_w);
 
+// Where a newly placed window goes (18.19.1): outer moved left and up just
+// enough to end inside work, never past its left or top edge; the size is
+// kept. The card's cascade runs a wide window off the screen.
+wm_rect wm_fit(wm_rect outer, wm_rect work);
+
 // ---- Modal dialogs (task 9.2.12a) -----------------------------------------
 
 // Where a dialog's outer rectangle (w x h) goes: centered over the outer

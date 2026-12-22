@@ -55,8 +55,6 @@ Bugs Andre reports one by one, grouped by application: an application is a row `
 | 18.13 RSS reader | | | — |
 | 18.16 Mail | | | — |
 | &nbsp;&nbsp;&nbsp;18.16.9 A message stuck on "Loading...": the app asked the server for message 0 (seen once, cause unknown). Investigate, at most 1 hour. Last of the plan. | ✅ plan: screenshot-bugs | S | Opus |
-| 18.19 Window manager | | | — |
-| &nbsp;&nbsp;&nbsp;18.19.1 Wide windows open partly off the screen: the WM moves a new window to fit; `ftpwin` and `frotz` limit their size. | ✅ plan: screenshot-bugs | S | Sonnet |
 | 18.20 I2C | | | — |
 | &nbsp;&nbsp;&nbsp;18.20.1 `i2c scan` lists devices that aren't there: measure, then decide each address by majority. | ✅ plan: screenshot-bugs | S | Sonnet |
 

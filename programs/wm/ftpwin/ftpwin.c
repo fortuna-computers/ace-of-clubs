@@ -1471,15 +1471,23 @@ static void send_menu(unsigned mask)
 static bool build(void)
 {
     ui_fileicons_upload();
-    app.win = ui_window_new("FTP", WIN_W, WIN_H, UI_RESIZABLE);
+    int w = WIN_W, h = WIN_H;
+    const wm_info *scr = wm_screen();
+    if (scr != NULL) {
+        if (w > scr->width - 16)
+            w = scr->width - 16;
+        if (h > scr->height - 64)
+            h = scr->height - 64;
+    }
+    app.win = ui_window_new("FTP", w, h, UI_RESIZABLE);
     if (app.win == NULL)
         return false;
     app.b_connect = ui_button_new(app.win, 4, 3, 90, 24, "Connect...");
     app.b_disconnect = ui_button_new(app.win, 98, 3, 90, 24, "Disconnect");
     app.b_up = ui_button_new(app.win, 192, 3, 50, 24, "Up");
     app.b_refresh = ui_button_new(app.win, 246, 3, 70, 24, "Refresh");
-    app.split = ui_split_new(app.win, 0, TB_H, WIN_W, WIN_H - TB_H - STATUS_H, UI_SPLIT_LEFT_RIGHT);
-    app.status = ui_label_new(app.win, 4, WIN_H - STATUS_H + 3, WIN_W - 8, 16, "");
+    app.split = ui_split_new(app.win, 0, TB_H, w, h - TB_H - STATUS_H, UI_SPLIT_LEFT_RIGHT);
+    app.status = ui_label_new(app.win, 4, h - STATUS_H + 3, w - 8, 16, "");
     if (app.b_connect == NULL || app.b_disconnect == NULL || app.b_up == NULL || app.b_refresh == NULL
         || app.split == NULL || app.status == NULL)
         return false;
@@ -1519,7 +1527,7 @@ static bool build(void)
     ui_on(app.win, UI_LOST, on_lost, NULL);
     ui_timer(1000, true, reap, NULL);
     app.menu_mask = ~0u;
-    layout(WIN_W, WIN_H);
+    layout(w, h);
     on_split(NULL, 0, NULL, NULL);
     return true;
 }

@@ -23,6 +23,7 @@ The session has two phases, run in order. Each follows its track's skill, read i
 - Documents only, as in PLAN: no code, program, test or build file changes yet, and no lock.
 - Interview me as PLAN says (one major question at a time, then one defaults sheet).
 - Size check first: if the task turns out bigger than an S or small M, or crosses more than one layer, say so and propose splitting it into numbered subtasks; develop only the first here, and write plan files for the rest as PLAN does.
+- **Nothing is added to `TASKS.md`** for the task developed here: it is planned and built in this conversation, so it needs no row and no number. Only split-off subtasks, left for later, get rows.
 - **No plan file** for the task developed here. Instead, end the phase with a short plan in the conversation (goal, steps, tests, `doc/` pages to change, what stays open), at most ~30 lines, and ask: "Develop it now?"
 - Decisions still go in one decision entry (module file's `## Decisions`, or `DECISIONS.md` if cross-cutting), written in phase 2's commit, not as a separate commit.
 
@@ -31,7 +32,7 @@ Starts only on my OK to the plan.
 - Take `.claude/DEV.lock` (task and start time) before the first code change. If it exists, stop, show it, and wait: never delete it without my OK.
 - The plan in the conversation stands in for the plan file. Departing from it follows DEVELOP's rule: a design change is a question to me.
 - The ~45-minute limit counts from my OK, not from the session start.
-- Commit as DEVELOP does (tests, `Decisions:`/`Open questions:` body, `TASKS.md` row moved to `.claude/TASKS_DONE.md` if it was a task, `doc/` pages updated), plus the decision entry from phase 1 and any plan files for split-off subtasks.
+- Commit as DEVELOP does (tests, `Decisions:`/`Open questions:` body, the row moved to `.claude/TASKS_DONE.md` only if the task was already in `TASKS.md` (otherwise add nothing to either file), `doc/` pages updated), plus the decision entry from phase 1 and any plan files for split-off subtasks.
 - After the push: delete `DEV.lock`, send the Slack message as DEVELOP says, and report the commit hash and test results. Say that a TEST session can run the full battery and `/wrapup` does the `Docs:` commit.
 
 ## After the task

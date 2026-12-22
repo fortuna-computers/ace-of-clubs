@@ -26,7 +26,7 @@ I designed the hardware, the operating system, the Window Manager, the APIs and 
 
 ## Documentation
 
-[Documentation](https://github.com/fortuna-computers/ace-of-clubs/tree/master/doc)
+Access the full [Documentation and Tutorials](https://github.com/fortuna-computers/ace-of-clubs/tree/master/doc).
 
 ## Schematic
 

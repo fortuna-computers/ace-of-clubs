@@ -80,6 +80,12 @@ Behavior: `doc/user/apps/shell/cpm.md` (written by 14.26b).
   convention. PgUp/PgDn stay untranslated (PgDn would be `^C`, CP/M's break). A lone Esc is told
   from a sequence by a 50 ms wait. A program that reads ANSI arrows itself no longer gets them.
 
+- **2026-12-22, Console bytes 0x80-0xFF are code page 437 (18.8.5).** (Andre.) `cpm` passes all 8
+  bits (`mask8bit = 0xff`; RunCPM's default 0x7f is the old 7-bit CP/M console) and shows bytes
+  0x80-0xFF as their CP437 characters, encoded as UTF-8, for every program. Why: Sargon and other
+  PC-era ports draw with CP437 block graphics, which turned into `[`, `]`, `^`. Rejected: a `-8`
+  option (easy to forget), patching `SARGON.COM` to 7-bit pieces. BDOS 230 still sets 7-bit output.
+
 ## Open
 
 - A `cpm` killed from outside (`kill`) leaves the terminal raw (no handlers to restore it);

@@ -55,6 +55,8 @@ Bugs Andre reports one by one, grouped by application: an application is a row `
 | &nbsp;&nbsp;&nbsp;18.8.5 The chess program (Sargon Chess on D:, 18.8.2a) does not show correctly on CP/M: its CP437 block pieces lose bit 7. | `cpm-cp437.md` | S |
 | 18.12 Web browser | | | — |
 | 18.13 RSS reader | | | — |
+| 18.20 I2C bugs | | | — |
+| &nbsp;&nbsp;&nbsp;18.20.2 Programs may read the clock chip at 0x68 and write its RAM (0x08-0x3F); today every transfer to it is EACCES (drivers.md "Programs read the DS1307 and write its RAM (18.20.2)"). | `i2c-clock-read.md` | S |
 
 
 # Far future

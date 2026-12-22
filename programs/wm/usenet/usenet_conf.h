@@ -8,6 +8,7 @@
 
 #define USENET_DEFAULT_SERVER "news.eternal-september.org:563"
 #define USENET_DEFAULT_PORT 563
+#define USENET_DEFAULT_MAJOR "comp humanities misc news rec sci soc talk alt"
 #define USENET_PASS_MAX 128
 #define USENET_SIG_MAX 2048
 #define USENET_PAGE_MIN 10
@@ -19,6 +20,7 @@ typedef struct {
     char name[96];              // the From's name
     char email[128];            // the From's address
     int page;                   // articles per load
+    char major[256];            // hierarchies Subscribe lists first; "": none. Not saved
 } usenet_conf_t;
 
 // Fills *c from the [usenet] keys with a default for each one missing (a page that is not a
@@ -28,7 +30,8 @@ void usenet_conf_load(usenet_conf_t *c);
 // True when no server has been saved yet: the first run.
 int usenet_conf_is_new(void);
 
-// Writes every key. 0, or -1 with errno.
+// Writes the keys Options edits (not major: that would freeze the default into system.conf).
+// 0, or -1 with errno.
 int usenet_conf_save(const usenet_conf_t *c);
 
 // 0, or -1 with a sentence in why naming the field.

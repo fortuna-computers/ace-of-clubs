@@ -81,7 +81,7 @@ static void on_ok(ui_widget *w, int event, void *arg, void *user)
     usenet_conf_t *conf = ((void **)user)[0];
     char *pass = ((void **)user)[1];
     size_t passn = *(size_t *)((void **)user)[2];
-    usenet_conf_t c;
+    usenet_conf_t c = *conf;            // keeps what the dialog has no field for
     char np[USENET_PASS_MAX], why[240], host[128];
     int port;
     read_fields(&c, np, sizeof np);

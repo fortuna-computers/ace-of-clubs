@@ -23,14 +23,67 @@ static const char *kids(const glist_t *l, const char *prefix, const char *filter
     return out;
 }
 
+static int keep(const glist_child_t *c, void *arg)
+{
+    glist_child_t **end = arg;
+    *(*end)++ = *c;
+    return 0;
+}
+
 static int stop(const glist_child_t *c, void *arg)
 {
     (void)c;
     return ++*(int *)arg;
 }
 
+// The top level of `names`, filtered and ordered by the major value, as "a b c ".
+static const char *order(const char *const *names, size_t n, const char *val, const char *filter,
+                         size_t *nmajor)
+{
+    glist_t l = { 0 };
+    for (size_t i = 0; i < n; i++)
+        assert(glist_add(&l, names[i]) == 0);
+    assert(glist_finish(&l) == 0);
+    glist_child_t c[16], *end = c;
+    glist_children(&l, "", 0, filter, keep, &end);
+    static char major[GLIST_MAJOR_MAX][GLIST_NAME_MAX], out[512];
+    int m = glist_parse_major(val, major, GLIST_MAJOR_MAX);
+    *nmajor = glist_order_major(c, (size_t)(end - c), major, m);
+    out[0] = '\0';
+    for (glist_child_t *p = c; p < end; p++)
+        sprintf(out + strlen(out), "%.*s ", (int)p->len, p->name);
+    glist_free(&l);
+    return out;
+}
+
+static void test_major(void)
+{
+    static char m[GLIST_MAJOR_MAX][GLIST_NAME_MAX];
+    int n = glist_parse_major("comp humanities misc news rec sci soc talk alt", m, GLIST_MAJOR_MAX);
+    assert(n == 9 && strcmp(m[0], "comp") == 0 && strcmp(m[8], "alt") == 0);
+    n = glist_parse_major("  de,comp ,  rec, de ", m, GLIST_MAJOR_MAX);
+    assert(n == 3 && strcmp(m[0], "de") == 0 && strcmp(m[1], "comp") == 0 && strcmp(m[2], "rec") == 0);
+    assert(glist_parse_major("", m, GLIST_MAJOR_MAX) == 0);
+    assert(glist_parse_major("  , ", m, GLIST_MAJOR_MAX) == 0);
+    n = glist_parse_major("sci comp.lang a:b talk", m, GLIST_MAJOR_MAX);
+    assert(n == 2 && strcmp(m[0], "sci") == 0 && strcmp(m[1], "talk") == 0);
+    assert(glist_parse_major("a b c d e f g h i j k l m n o p q", m, GLIST_MAJOR_MAX) == 16);
+    assert(strcmp(m[15], "p") == 0);
+
+    static const char *in[] = { "alt.x", "aaa.x", "comp.x", "comp.lang", "de.x", "rec.x", "zz.lang" };
+    size_t count = sizeof in / sizeof in[0], k;
+    assert(strcmp(order(in, count, "comp rec alt", "", &k), "comp rec alt aaa de zz ") == 0 && k == 3);
+    assert(strcmp(order(in, count, "sci rec", "", &k), "rec aaa alt comp de zz ") == 0 && k == 1);
+    assert(strcmp(order(in, count, "", "", &k), "aaa alt comp de rec zz ") == 0 && k == 0);
+    assert(strcmp(order(in, count, "zz rec de comp alt aaa", "", &k), "zz rec de comp alt aaa ") == 0 && k == 6);
+    static const char *x[] = { "compx.a", "b.a" };
+    assert(strcmp(order(x, 2, "comp", "", &k), "b compx ") == 0 && k == 0);
+    assert(strcmp(order(in, count, "comp rec alt", "lang", &k), "comp zz ") == 0 && k == 1);
+}
+
 int main(void)
 {
+    test_major();
     glist_t l = { 0 };
     static const char *in[] = { "comp.os.linux", "comp.lang-x", "comp.lang.c.moderated", "sci.math",
                                 "comp.lang.c", "comp", "comp.lang.python", "Comp.Upper", "sci.math",

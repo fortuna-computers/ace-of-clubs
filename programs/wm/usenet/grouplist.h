@@ -9,6 +9,7 @@
 #include <stddef.h>
 
 #define GLIST_NAME_MAX 160          // a name with its NUL (app.cur and the nodes hold as much)
+#define GLIST_MAJOR_MAX 16          // names of [usenet] major that count
 
 typedef struct {
     char server[160];               // "host:port" the list came from
@@ -54,5 +55,14 @@ int glist_children(const glist_t *l, const char *prefix, size_t plen, const char
 
 // How many names contain `filter`.
 size_t glist_count(const glist_t *l, const char *filter);
+
+// Splits a [usenet] major value (names separated by spaces and/or commas) into out, in order,
+// without repeats. A name with a '.', or one glist_add would skip, is left out with a line on
+// stderr naming it; past `max` names the rest are left out with one line. The number kept.
+int glist_parse_major(const char *val, char out[][GLIST_NAME_MAX], int max);
+
+// Reorders the top-level children c[0..n) in place: those named in major come first, in
+// major's order; the others keep their order after them. Returns how many are major.
+size_t glist_order_major(glist_child_t *c, size_t n, char major[][GLIST_NAME_MAX], int nmajor);
 
 #endif

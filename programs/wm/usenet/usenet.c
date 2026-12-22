@@ -585,7 +585,7 @@ static void do_subscribe(void)
         return;
     }
     snprintf(server, sizeof server, "%s:%d", host, port);
-    if (usenet_sub_run(app.win, &app.nr, server, app.groups_path)) {
+    if (usenet_sub_run(app.win, &app.nr, server, app.groups_path, app.conf.major)) {
         app.dirty = true;
         save_newsrc();
         fill_groups();

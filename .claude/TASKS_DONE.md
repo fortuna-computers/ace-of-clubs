@@ -498,6 +498,7 @@ What the shell (3) needs from the kernel.
 - [x] 17.20c `programs/wm/usenet/` reading window: `usenet_conf`, `usenet_net` (NNTP thread), `usenet_options`, `usenet_sub` (Subscribe dialog), `usenet.c` (groups with unread counts, thread tree, article view, `.newsrc` marks), `rom.cmake`, Start menu entry, board test `usenet.t`, `doc/user/apps/gui/usenet.md`; done 2026-12-21.
 - [x] 17.20d Posting: `compose_t.newsgroups` in `sdk/mail/compose.[ch]` (test_compose), `programs/wm/usenet/usenet_compose.[ch]` (article window, one at a time), the NJ_POST job in `usenet_net.c` (never repeated), New post and Follow-up in `usenet.c`, docs; done 2026-12-21.
 - [x] 17.20e Usenet Subscribe dialog as a tree of the server's groups: `programs/wm/usenet/grouplist.[ch]` (saved in `~/.newsgroups`, host test `test_grouplist`), `usenet_sub.c` (`ui_tree`, Filter, Refresh), NJ_LIST downloads the whole list; done 2026-12-22.
+- [x] 17.20f Usenet > Subscribe lists the major hierarchies first, then a separator, then the rest: `[usenet] major` key (`USENET_DEFAULT_MAJOR`), `glist_parse_major`/`glist_order_major` in `programs/wm/usenet/grouplist.[ch]` (host test), `usenet_sub.c`, docs; done 2026-12-22.
 - [x] 17.20 Usenet newsreader `usenet` (NNTP, text only, read and post), in the `[Internet]` menu: `sdk/mail/nntp.[ch]` and `programs/wm/usenet/` (17.20a-d); done 2026-12-21.
 
 ### 18. Emulators

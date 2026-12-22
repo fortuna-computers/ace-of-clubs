@@ -37,7 +37,7 @@ to save, or Cancel to leave it for later (Usenet > Options...).
 A user on a port other than 563 asks first: the password would go over the
 network in clear. Test connection logs in with what the dialog shows and
 says whether posting is allowed. The settings are the `[usenet]` keys of
-`system.conf` (`server`, `user`, `name`, `email`, `page`); the password is
+`system.conf` (`server`, `user`, `name`, `email`, `page`, `major`); the password is
 in `~/.usenet-password` and the signature in `~/.usenet-signature`.
 
 ### The window
@@ -90,6 +90,14 @@ Usenet > Subscribe... shows the server's groups as a tree by hierarchy:
 press Subscribe or Unsubscribe; Enter or a double-click does the same on a
 group with nothing under it. A name can be both a group and a branch. Groups
 with `binaries` in the name are left out.
+
+The top level lists the major hierarchies first, then a line (`----------`),
+then every other hierarchy alphabetically. Major are the names in the
+`[usenet] major` key, in the order given, by default `comp humanities misc news
+rec sci soc talk alt`; one the server lacks is not shown. Change them with, for
+example, `config set usenet.major "de comp rec"` (top-level names only, up to 16,
+separated by spaces or commas; exact case). An empty value turns the major
+section off. Options has no field for this key.
 
 **Filter** leaves in the tree only the groups whose name contains the text
 (any case; no wildcards). When 100 or fewer groups match, every branch is

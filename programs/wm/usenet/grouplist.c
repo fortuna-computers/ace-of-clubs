@@ -283,3 +283,53 @@ size_t glist_count(const glist_t *l, const char *filter)
         n += matches(l->names[i], filter);
     return n;
 }
+
+int glist_parse_major(const char *val, char out[][GLIST_NAME_MAX], int max)
+{
+    static const char sep[] = " ,\t";
+    int n = 0;
+    for (const char *p = val + strspn(val, sep); *p != '\0'; p += strspn(p, sep)) {
+        size_t len = strcspn(p, sep);
+        const char *word = p;
+        p += len;
+        char name[GLIST_NAME_MAX];
+        bool fits = len < sizeof name;
+        if (fits) {
+            memcpy(name, word, len);
+            name[len] = '\0';
+        }
+        if (!fits || !wanted(name) || strchr(name, '.') != NULL) {
+            fprintf(stderr, "usenet: [usenet] major: \"%.*s\" is not a top-level hierarchy: left out\n",
+                    (int)len, word);
+            continue;
+        }
+        int i = 0;
+        while (i < n && strcmp(out[i], name) != 0)
+            i++;
+        if (i < n)
+            continue;
+        if (n == max) {
+            fprintf(stderr, "usenet: [usenet] major: only the first %d names are used\n", max);
+            break;
+        }
+        memcpy(out[n++], name, len + 1);
+    }
+    return n;
+}
+
+size_t glist_order_major(glist_child_t *c, size_t n, char major[][GLIST_NAME_MAX], int nmajor)
+{
+    size_t done = 0;
+    for (int i = 0; i < nmajor; i++) {
+        size_t len = strlen(major[i]);
+        for (size_t k = done; k < n; k++) {
+            if (c[k].len != len || memcmp(c[k].name, major[i], len) != 0)
+                continue;
+            glist_child_t found = c[k];
+            memmove(&c[done + 1], &c[done], (k - done) * sizeof *c);
+            c[done++] = found;
+            break;
+        }
+    }
+    return done;
+}

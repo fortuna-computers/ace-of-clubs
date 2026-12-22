@@ -11,9 +11,10 @@
 #include "usenet_net.h"
 
 // Runs the dialog over owner. server is "host:port" (a list saved from another one is downloaded
-// again); path is where the list is saved. Returns true when a subscription changed (the caller
+// again); path is where the list is saved; major is the [usenet] major value. Returns true when a subscription changed (the caller
 // saves *nr and redraws its group list).
-bool usenet_sub_run(ui_window *owner, newsrc_t *nr, const char *server, const char *path);
+bool usenet_sub_run(ui_window *owner, newsrc_t *nr, const char *server, const char *path,
+                    const char *major);
 
 // The main window passes a LIST result here; the dialog takes r->list when it is open.
 void usenet_sub_list_done(net_result_t *r);

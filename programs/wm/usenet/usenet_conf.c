@@ -21,6 +21,7 @@ void usenet_conf_load(usenet_conf_t *c)
     ace_config_get("usenet", "user", "", c->user, sizeof c->user);
     ace_config_get("usenet", "name", "", c->name, sizeof c->name);
     ace_config_get("usenet", "email", "", c->email, sizeof c->email);
+    ace_config_get("usenet", "major", USENET_DEFAULT_MAJOR, c->major, sizeof c->major);
     char val[32];
     ace_config_get("usenet", "page", "200", val, sizeof val);
     char *end;

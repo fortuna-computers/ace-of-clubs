@@ -17,7 +17,7 @@ text articles of Usenet newsgroups over NNTP (RFC 3977), on the NNTP client `sdk
 - `programs/wm/usenet/usenet_conf.[ch]` (17.20c): `[usenet]` keys, `~/.usenet-password`, `~/.usenet-signature`; `host:port` is `mail_hostport` of `programs/wm/mail/mail_conf.c`.
 - `programs/wm/usenet/usenet_net.[ch]` (17.20c): the network thread after `mail_net.c`: jobs COUNTS (GROUP of each subscribed group), LIST, GROUP (+OVER page), ARTICLE, TEST; one connection, reconnect once on EIO; answers through a pipe.
 - `programs/wm/usenet/usenet_options.[ch]`, `usenet_sub.[ch]` (17.20c): the Options and Subscribe dialogs (results of TEST and LIST are handed to them by `usenet.c`); Subscribe is a `ui_tree` since 17.20e.
-- `programs/wm/usenet/grouplist.[ch]` (17.20e): the server's group names: sort ('.' first), `$HOME/.newsgroups` load/save, the children of a branch, filtering. Host test `test_grouplist.c`.
+- `programs/wm/usenet/grouplist.[ch]` (17.20e): the server's group names: sort ('.' first), `$HOME/.newsgroups` load/save, the children of a branch, filtering, major hierarchies (17.20f). Host test `test_grouplist.c`.
 - `programs/wm/usenet/usenet.c` (17.20c): the window (group list, `ui_tree` of threads, `ui_view`), menus, read marks. `rom.cmake` builds it with `mail_conf.c` and `mail_reply.c` of mail.
 - `programs/wm/usenet/usenet_compose.[ch]` (17.20d): the article window (New post, Follow-up): groups (locked for a follow-up), subject, text; builds with `compose_build` (`newsgroups`) and posts with the NJ_POST job of `usenet_net.c`, which the network thread never repeats.
 - `programs/wm/usenet/test/test_newsrc.c`, `test_threads.c`, `test_article.c`, `test_post.c`: host tests (`test/host.mk`).

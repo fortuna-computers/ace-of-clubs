@@ -30,6 +30,8 @@ static struct {
     char filter[GLIST_NAME_MAX];
     node_t *nodes;
     size_t nnodes, cap;
+    char major[GLIST_MAJOR_MAX][GLIST_NAME_MAX];
+    int nmajor;
     int timer;
 } d;
 
@@ -89,11 +91,57 @@ static int add_node(const glist_child_t *c, void *arg)
     return 0;
 }
 
+static void check_oom(void)
+{
+    if (d.oom)
+        ui_widget_set_text(d.status, "Out of memory: not every group is shown.");
+}
+
 static void add_children(ui_tree_node *parent, const char *prefix, size_t plen)
 {
     glist_children(&d.list, prefix, plen, d.filter, add_node, parent);
-    if (d.oom)
-        ui_widget_set_text(d.status, "Out of memory: not every group is shown.");
+    check_oom();
+}
+
+typedef struct {
+    glist_child_t *c;
+    size_t n, cap;
+} children_t;
+
+static int collect(const glist_child_t *c, void *arg)
+{
+    children_t *k = arg;
+    if (k->n == k->cap) {
+        size_t cap = k->cap != 0 ? k->cap * 2 : 128;
+        glist_child_t *grown = realloc(k->c, cap * sizeof *grown);
+        if (grown == NULL) {
+            d.oom = true;
+            return 1;
+        }
+        k->c = grown;
+        k->cap = cap;
+    }
+    k->c[k->n++] = *c;
+    return 0;
+}
+
+// The top level: the major hierarchies, a separator row, the others (17.20f).
+static void add_top(void)
+{
+    children_t k = { 0 };
+    glist_children(&d.list, "", 0, d.filter, collect, &k);
+    size_t major = glist_order_major(k.c, k.n, d.major, d.nmajor);
+    for (size_t i = 0; i < k.n; i++) {
+        // Data -1: node_of gives NULL, so the row cannot be subscribed or opened.
+        if (i == major && major != 0 && ui_tree_add(d.tree, NULL, "----------", -1) == NULL) {
+            d.oom = true;
+            break;
+        }
+        if (add_node(&k.c[i], NULL) != 0)
+            break;
+    }
+    free(k.c);
+    check_oom();
 }
 
 static void on_expand(ui_widget *w, int event, void *arg, void *user)
@@ -142,7 +190,7 @@ static void fill_tree(void)
         else
             snprintf(text, sizeof text, "%zu group%s.", n, n == 1 ? "" : "s");
         ui_widget_set_text(d.status, text);
-        add_children(NULL, "", 0);
+        add_top();
         if (d.filter[0] != '\0' && n <= OPEN_ALL_MAX)
             open_all(NULL);
     }
@@ -289,12 +337,14 @@ static void first_list(void)
     }
 }
 
-bool usenet_sub_run(ui_window *owner, newsrc_t *nr, const char *server, const char *path)
+bool usenet_sub_run(ui_window *owner, newsrc_t *nr, const char *server, const char *path,
+                    const char *major)
 {
     memset(&d, 0, sizeof d);
     d.nr = nr;
     d.server = server;
     d.path = path;
+    d.nmajor = glist_parse_major(major, d.major, GLIST_MAJOR_MAX);
     d.dlg = ui_dialog_new(owner, "Subscribe", DLG_W, DLG_H, 0);
     if (d.dlg == NULL)
         return false;

@@ -43,7 +43,6 @@ Tasks not yet implemented. Planned: ✅ when a plan file exists. When a task is 
 
 | Task | Planned | Effort | Model |
 |---|:-:|---|---|
-| 17.20f Usenet: the list of groups shows the major ones first, then a line, then the rest (`.claude/plans/usenet-major.md`) | ✅ | S |
 
 ### 18. Later bugs
 

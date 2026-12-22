@@ -186,8 +186,12 @@ test-sdk:
 	    echo "test-sdk: a program using a library's variable was built"; exit 1; fi && \
 	grep -q "uses libvar_counter, a variable of libvar.so.1" $(SDK_TEST)/libvar.log || \
 	    { cat $(SDK_TEST)/libvar.log; exit 1; } && \
+	$(MAKE) -s -C ../test/sdk-uses ACE_BUILD=$(SDK_TEST)/uses-make $(SDK_TEST)/uses-make/uses >/dev/null && \
+	cmake -S ../test/sdk-uses -B $(SDK_TEST)/uses-cmake >/dev/null && \
+	cmake --build $(SDK_TEST)/uses-cmake >/dev/null && \
+	cmp $(SDK_TEST)/uses-make/uses $(SDK_TEST)/uses-cmake/uses && \
 	for h in lua.h luaconf.h lauxlib.h lualib.h; do cmp ../programs/sh/lua/$$h ../sdk/lua/$$h || exit 1; done && \
-	echo "test-sdk: sdk/example built with make and with CMake: identical; Lua headers match; library variables refused"
+	echo "test-sdk: sdk/example built with make and with CMake: identical; Lua headers match; library variables refused; ACE_USES builds"
 
 # Compilation database for clangd. The firmware's entries come from the one
 # ESP-IDF's CMake writes on every build (Bear would need a full rebuild to see

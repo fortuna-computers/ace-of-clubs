@@ -408,6 +408,7 @@ What the shell (3) needs from the kernel.
 - [x] 16.65 Faster, more precise board tests (a-e4 above; DECISIONS "Faster board tests (16.65)"); done 2026-12-20.
 - [x] 16.66a Battery timing (`test/board/run.py`, `timing.py`): every command typed is timed (type, run, prompt) into `out/timing.tsv`; the summary prints a `time:` block (totals, 10 slowest, by program, fixed sleeps); `--probe` measures program start costs; README "Timing"; done 2026-12-21.
 - [x] 16.70 Theme "sepia" removed from the built-in text themes: `programs/etc/textthemes/sepia.conf` no longer ships; `doc/user/text-themes.md` and `doc/developer/gui/ui-theme.md` list light, dark, green; done 2026-12-21.
+- [x] 16.72 `make` builds SDK programs that set `ACE_USES` (`ace_lib_closure_step` in `sdk/ace.mk` recursed for ever and segfaulted); test `test/sdk-uses/` in `test-sdk`, compared with the CMake build; done 2026-12-21.
 
 ### 17. Internet
 

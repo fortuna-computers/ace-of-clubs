@@ -237,7 +237,7 @@ ACE_LIB_game_NEEDS := audio wm
 ace_lib_file = $(ACE_BUILD)/ace-sdk/lib/lib$(1).so.$(ACE_LIB_$(1)_VERSION)
 # The names and every library they need, each once, breadth-first.
 ace_lib_closure = $(if $(1),$(call ace_lib_closure_step,$(1),))
-ace_lib_closure_step = $(if $(1),$(call ace_lib_closure_step,$(wordlist 2,$(words $(1)),$(1)) $(if $(filter $(firstword $(1)),$(2)),,$(ACE_LIB_$(firstword $(1))_NEEDS)),$(2) $(if $(filter $(firstword $(1)),$(2)),,$(firstword $(1)))),$(strip $(2)))
+ace_lib_closure_step = $(if $(strip $(1)),$(call ace_lib_closure_step,$(wordlist 2,$(words $(1)),$(1)) $(if $(filter $(firstword $(1)),$(2)),,$(ACE_LIB_$(firstword $(1))_NEEDS)),$(2) $(if $(filter $(firstword $(1)),$(2)),,$(firstword $(1)))),$(strip $(2)))
 ace_uses_files = $(foreach lib,$(call ace_lib_closure,$(ACE_USES)),$(call ace_lib_file,$(lib)))
 # Shared libraries among a rule's prerequisites (yours), linked after the
 # sources, as CMake's LIBS.

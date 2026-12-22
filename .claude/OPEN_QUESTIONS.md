@@ -281,6 +281,7 @@ Provisional choices made in code or tests, waiting for a decision.
 - Host-test objects in `kernel/build/host/obj` were never rebuilt after a header change (make's `-include` pattern skipped the dot-leading `..__sdk` names): fixed in `test/host.mk`, which probably explains the test_gopher_md that ate memory (a struct of the old size).
 
 ## E-mail (17.4)
+- **Mail asked for UID 0** (18.16.9): seen once, on the first sync of a modified build against a demo server; the pane stayed on "Loading...". Not reproduced in 20 first-sync tries with injected clicks: `show_message`, `net_submit` and the worker all had the right UID. Cause unknown. Now a BODY job for UID 0 fails with a stderr line (`mail: BODY job for UID 0 in ...`) and the status line says so (`mail_net.c` `do_body`, `mail.c` `on_result`). If it shows up again, suspect memory corruption: compare the threads' stack use.
 - The 8.18 sizes (500 headers per folder, 1 MB per part, 6 MB attachments) are unmeasured guesses.
 - The `mail` program's stack (32 KB, as 8.18) is unmeasured.
 - Draft replacement without UIDPLUS finds the old copy by `UID SEARCH HEADER Message-ID`.

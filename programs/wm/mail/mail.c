@@ -725,7 +725,8 @@ static void on_result(int fd, short revents, void *user)
             say(r->nmsgs == 0 ? "No older messages." : "");
             break;
         case NJ_BODY:
-            if (current && r->uid == app.shown)
+            // A failure for UID 0 matches no message: show it, or "Loading..." stays for good.
+            if (current && (r->uid == app.shown || (r->uid == 0 && r->err != 0)))
                 show_body(r);
             break;
         case NJ_PART:

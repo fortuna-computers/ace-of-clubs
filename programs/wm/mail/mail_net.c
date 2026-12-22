@@ -310,6 +310,13 @@ static int sink_write(void *user, const char *buf, size_t n)
 // one, else plain, else HTML). The text stays as sent: the UI thread decodes it.
 static void do_body(const net_job_t *j, net_result_t *r)
 {
+    // No message has UID 0, yet the server was once asked for it (18.16.9): say so, loudly.
+    if (j->uid == 0) {
+        r->err = EINVAL;
+        snprintf(r->msg, sizeof r->msg, "can't read the message: asked for UID 0");
+        fprintf(stderr, "mail: BODY job for UID 0 in %s\n", j->folder);
+        return;
+    }
     if (!select_ok(j->folder, r))
         return;
     errno = 0;

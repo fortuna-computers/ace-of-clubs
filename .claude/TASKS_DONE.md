@@ -576,6 +576,8 @@ What the shell (3) needs from the kernel.
 - [x] 18.16.2 Options > Test connection fails although the app connects: `do_test` (`programs/wm/mail/mail_net.c`) drops the main IMAP connection first (one connection at a time), and logs a failure to stderr (`mail: test: host: why`); `doc/user/apps/gui/mail.md` says so; not reproduced (no account), so a hand check with a real account remains; done 2026-12-20.
 - [x] 18.3.2 Terminal is the first entry of the Start menu, above a separator (`programs/etc/start.menu`; removed from `[Programming]`); `wm.md` and `term.md` updated; `wm.t` passes on the board, the menu itself is a hand check; done 2026-12-21.
 - [x] 18.16.8 Mail and Usenet no longer show a stray `\` after the last header line: the line break goes between header lines (`body.c`, `article.c`); done 2026-12-21.
+- [x] 18.16.9 Mail stuck on "Loading..." (UID 0): not reproduced in 20 tries; a BODY job for UID 0 now fails with a stderr line and the pane shows the error (`mail_net.c`, `mail.c`); done 2026-12-22.
+- [x] 18.16 Mail bugs; done 2026-12-22.
 - [x] 18.19.1 A new window that would run off the screen is moved to fit (`wm_fit` in `wm_states.c`, used by `win_configured`); `ftpwin` and `frotz` limit their size to the screen; done 2026-12-21.
 - [x] 18.19 Window manager bugs; done 2026-12-21.
 - [x] 18.20.1 `i2c scan` no longer lists phantom devices: `ace_i2c_scan` probes each address up to 5 times and lists it on 3 answers (`proc_ace_i2c.c`); 40 of 40 scans show only 0x68; done 2026-12-21.

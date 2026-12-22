@@ -26,7 +26,8 @@ first, then the others A-Z, nested by the server's separator), the message
 list on the right with the reading pane under it, and a status line. The
 list has the columns mark (`*` unread, `!` flagged), From, Subject and
 Date. When the server has more, the last row is "Load older messages".
-While a message is loading, the reading pane shows *Loading...*.
+While a message is loading, the reading pane shows *Loading...*. If it can't
+be read, the pane is left empty and the status line says why.
 
 Menus: **Mail** (Refresh, F5; Options...; Quit), **Message** (New message,
 Reply, Reply all, Forward, Mark unread, Flag, Archive, Move to..., Delete, Load

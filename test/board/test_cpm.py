@@ -90,6 +90,43 @@ def test_backspace_erases_in_mbasic(b):
 
 
 @guarded
+def test_arrow_and_editing_keys_become_wordstar_keys(b):
+    # (what the terminal sends, what CP/M gets)
+    keys = [
+        ("\x1b[A", [5]), ("\x1b[B", [24]), ("\x1b[D", [19]), ("\x1b[C", [4]), ("\x1bOA", [5]),
+        ("\x1b[2~", [22]), ("\x1b[3~", [7]),
+        ("\x1b[H", [17, 19]), ("\x1b[1~", [17, 19]), ("\x1b[F", [17, 4]), ("\x1b[4~", [17, 4]),
+        ("\x1b[1;5D", [1]), ("\x1b[1;5C", [6]), ("\x1b[1;5H", [17, 18]),
+        ("\x1bOP", [27, 79, 80]),          # F1: unchanged
+        ("\x1b[5~", [27, 91, 53, 126]),    # PgUp: unchanged
+        ("\x1b", [27]), ("\x1b[A", [5]),  # Esc with a sequence right behind it
+    ]
+    typed = "".join(sent for sent, _ in keys)
+    expected = [code for _, codes in keys for code in codes] + [27, 90]
+    start = start_cpm(b)
+    cpm(b, "MBASIC\r", r"Ok", start, timeout=30)
+    # One INPUT$ for all of them: between statements MBASIC would take a ^S for itself.
+    cpm(b, f'10 PRINT "GO":A$=INPUT$({len(expected)})\r', r"INPUT\$\(\d+\)\s*\n", start)
+    cpm(b, "20 FOR I=1 TO LEN(A$):PRINT ASC(MID$(A$,I));:NEXT\r", r"NEXT\s*\n", start)
+    cpm(b, "RUN\r", r"GO\r*\n", start)
+    at = b.uart.size()
+    b.send(typed)
+    b.send("\x1b")          # a lone Esc: nothing follows in time
+    time.sleep(0.5)
+    b.send("Z")
+    b.wait_for(r"Ok", 15, start=at)
+    got = [int(n) for n in re.findall(r"\d+", b.uart.text(at).split("Ok")[0])]
+    assert got == expected, got
+    # Ctrl+End is ^Q ^C, and MBASIC breaks on the ^C: it cannot be read with the others.
+    cpm(b, "RUN\r", r"GO\r*\n", start)
+    at = b.uart.size()
+    b.send("\x1b[1;5F")
+    b.wait_for(r"Ok", 15, start=at)
+    cpm(b, "SYSTEM\r", r"E0>", start)
+    leave(b, start)
+
+
+@guarded
 def test_rom_drives_are_read_only(b):
     start = start_cpm(b)
     cpm(b, "MBASIC\r", r"Ok", start, timeout=30)

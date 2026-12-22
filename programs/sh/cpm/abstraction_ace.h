@@ -600,7 +600,32 @@ static void _console_reset(void) {
    at the keyboard, which is every program that waits for a key or tests for one. */
 #define KEY_LEAVE 0x1d
 static long _last_poll_ms = 0;
-static int _pending = -1; /* a key read ahead by _kbhit, not yet given to CP/M */
+
+/* Bytes of the last keypress not yet given to CP/M: one key can be several. */
+#define KEY_BYTES 16
+static uint8 _queue[KEY_BYTES];
+static int _queue_len = 0, _queue_pos = 0;
+
+/* CP/M programs know no ANSI sequences: the arrows and editing keys become WordStar's control
+   keys. The ESC O forms are the terminal's application cursor mode; serial terminals send
+   ESC [1~ and ESC [4~ for Home and End. */
+static const struct {
+    const char *seq; /* what follows ESC */
+    const char *keys;
+} _key_map[] = {
+    { "[A", "\005" }, { "OA", "\005" },               /* Up: ^E */
+    { "[B", "\030" }, { "OB", "\030" },               /* Down: ^X */
+    { "[D", "\023" }, { "OD", "\023" },               /* Left: ^S */
+    { "[C", "\004" }, { "OC", "\004" },               /* Right: ^D */
+    { "[2~", "\026" },                               /* Insert: ^V */
+    { "[3~", "\007" },                               /* Del: ^G */
+    { "[H", "\021\023" }, { "OH", "\021\023" }, { "[1~", "\021\023" }, /* Home: ^Q S */
+    { "[F", "\021\004" }, { "OF", "\021\004" }, { "[4~", "\021\004" }, /* End: ^Q D */
+    { "[1;5D", "\001" },                             /* Ctrl+Left: ^A */
+    { "[1;5C", "\006" },                             /* Ctrl+Right: ^F */
+    { "[1;5H", "\021\022" },                          /* Ctrl+Home: ^Q R */
+    { "[1;5F", "\021\003" },                          /* Ctrl+End: ^Q C */
+};
 
 static void _leave_now(void) {
     _console_reset();
@@ -613,10 +638,64 @@ static int _key(int c) {
     return c == 0x7F ? 0x08 : c;
 }
 
-static int _kbhit(void) {
-    struct pollfd pfds[1];
+/* An Esc read while collecting the sequence before it. Not ungetc: poll() would not see it. */
+static int _held = -1;
 
-    if (_pending >= 0)
+/* The next byte from the terminal, waiting up to `ms` (-1: for ever); -1 when none came. */
+static int _read_byte(int ms) {
+    if (_held >= 0) {
+        int held = _held;
+        _held = -1;
+        return held;
+    }
+    struct pollfd pfd = { .fd = STDIN_FILENO, .events = POLLIN };
+    if (ms >= 0 && (poll(&pfd, 1, ms) != 1 || !(pfd.revents & POLLIN)))
+        return -1;
+    int c = getchar();
+    if (c == EOF || c == KEY_LEAVE) /* EOF: the terminal went away */
+        _leave_now();
+    return c;
+}
+
+/* How long the rest of an escape sequence may take before the Esc counts as a key itself. */
+#define ESC_WAIT_MS 50
+
+/* Queue the keypress that starts with byte `c`: the CP/M keys of a sequence in _key_map,
+   anything else unchanged. */
+static void _queue_key(int c) {
+    char seq[KEY_BYTES];
+    int n = 0;
+    seq[n++] = (char)_key(c);
+    while (seq[0] == 0x1b && n < KEY_BYTES - 1) {
+        int next = _read_byte(ESC_WAIT_MS);
+        if (next < 0)
+            break;
+        if (next == 0x1b) { /* another key already: translate it on its own */
+            _held = next;
+            break;
+        }
+        seq[n++] = (char)next;
+        if (n == 2 && next != '[' && next != 'O')
+            break; /* Esc then a plain key */
+        if (n > 2 && (seq[1] == 'O' || (next >= 0x40 && next <= 0x7E)))
+            break; /* the sequence's last byte */
+    }
+    seq[n] = '\0';
+    const char *keys = seq;
+    for (size_t i = 0; seq[0] == 0x1b && i < sizeof _key_map / sizeof _key_map[0]; i++) {
+        if (strcmp(seq + 1, _key_map[i].seq) == 0) {
+            keys = _key_map[i].keys;
+            n = (int)strlen(keys);
+            break;
+        }
+    }
+    memcpy(_queue, keys, n);
+    _queue_len = n;
+    _queue_pos = 0;
+}
+
+static int _kbhit(void) {
+    if (_queue_pos < _queue_len)
         return 1;
     /* MBASIC and friends ask once per statement; a poll() system call each time slows the
        emulation to a crawl, so look at the keyboard at most every 10 ms. */
@@ -627,26 +706,19 @@ static int _kbhit(void) {
         return 0;
     _last_poll_ms = ms;
     fflush(stdout); /* the program is about to look at the keyboard: show what it printed */
-    pfds[0].fd = STDIN_FILENO;
-    pfds[0].events = POLLIN;
-    if (poll(pfds, 1, 0) != 1 || !(pfds[0].revents & POLLIN))
+    int c = _read_byte(0);
+    if (c < 0)
         return 0;
-    _pending = _key(getchar());
-    if (_pending == EOF || _pending == KEY_LEAVE)
-        _leave_now();
+    _queue_key(c);
     return 1;
 }
 
 static uint8 _getch(void) {
-    int c = _pending;
-    _pending = -1;
-    if (c < 0) {
+    if (_queue_pos >= _queue_len) {
         fflush(stdout);
-        c = _key(getchar());
+        _queue_key(_read_byte(-1));
     }
-    if (c == EOF || c == KEY_LEAVE) /* EOF: the terminal went away */
-        _leave_now();
-    return (uint8)c;
+    return _queue[_queue_pos++];
 }
 
 static void _putch(uint8 ch) {

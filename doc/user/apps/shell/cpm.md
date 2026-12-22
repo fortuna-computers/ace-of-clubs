@@ -15,7 +15,7 @@ starts the emulator in the current terminal and shows CP/M's command prompt, `E0
 (drive E:, user 0). The terminal is in raw mode while it runs: every key, Ctrl-C and
 Ctrl-S included, goes to CP/M, and VT100/ANSI sequences pass through to the
 [terminal window](../gui/term.md) or the UART. In a terminal window its look is the `cpm` [text theme](../../text-themes.md) (View > Theme... in that window; starts as `dark`). CP/M programs written for a VT100 or
-ANSI terminal work as they are.
+ANSI terminal draw as they are; the arrow keys are translated (see below).
 
 ### Drives
 
@@ -81,6 +81,25 @@ opens `cpm` in one.
 Type `EXIT` at the prompt (RunCPM's `EXIT.COM`, on A:) to return to the shell. Ctrl-]
 leaves at once, whatever CP/M is doing. Ctrl-C is CP/M's (it breaks a BASIC program or
 restarts the command processor), so it does not stop `cpm`.
+
+### Arrows and editing keys
+
+CP/M programs do not know the sequences a VT100 sends for these keys, so `cpm` turns them
+into the WordStar control keys, which WordStar, Turbo Pascal and SuperCalc use:
+
+| Key | CP/M gets |
+|---|---|
+| Up, Down, Left, Right | `^E`, `^X`, `^S`, `^D` |
+| Insert, Del | `^V`, `^G` |
+| Home, End | `^Q S`, `^Q D` (start and end of the line) |
+| Ctrl+Left, Ctrl+Right | `^A`, `^F` (word left and right) |
+| Ctrl+Home, Ctrl+End | `^Q R`, `^Q C` (start and end of the file) |
+
+This is always on. Ctrl+End includes a `^C`, so outside an editor it breaks the
+running program as Ctrl-C does. PgUp, PgDn, the function keys and other sequences pass through
+unchanged (PgDn's WordStar key is `^C`, CP/M's break key). Esc alone reaches CP/M after
+a 50 ms wait for the rest of a sequence. The CP/M prompt and MBASIC have no cursor
+movement or history, so the arrows do nothing useful there.
 
 ### Backspace
 

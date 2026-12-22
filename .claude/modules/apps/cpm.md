@@ -12,7 +12,7 @@ Behavior: `doc/user/apps/shell/cpm.md` (written by 14.26b).
   start drive (`currentDrive`); runs.
 - `programs/sh/cpm/abstraction_ace.h`: RunCPM's host layer, from `abstraction_posix.h`:
   `_hostpath` (drive letter -> folder), files, directory search (`_findlist`: opendir, sorted),
-  raw console, Ctrl-] to leave, `_kbhit` rate limit (10 ms), `RW` for the FCB's drive.
+  raw console, arrow and editing keys to WordStar's (`_key_map`), Ctrl-] to leave, `_kbhit` rate limit (10 ms), `RW` for the FCB's drive.
 - `programs/sh/cpm/runcpm/`: vendored RunCPM 6.9 (see its `README.ace`: the hooks, among them the
   A:-D: command search in `ccp.h` and `_ace_open` in `disk.h`).
 - `programs/sh/cpm/disk/<A-D>/0/`: the ROM drives' files (14.26a, 18.8.1), packed by `rom.cmake`. `test/board/test_cpm.py`; its drive A: is
@@ -74,6 +74,11 @@ Behavior: `doc/user/apps/shell/cpm.md` (written by 14.26b).
   by Andre). VDE is set up for VT100 with its own `VINST` under our `cpm` on the board.
 - **2026-12-21, README on drive A: (18.8.4).** (Andre.) `A:README.TXT` (CRLF, Ctrl-Z, at most 64 columns, about one screen): what is on each drive, E: as your writable drive, how to change drive and leave, and a pointer to Help's `cpm` page, which stays the reference. No start banner change. 18.8.2a adds its programs to it. Plan: `cpm-readme.md`.
 - **2026-12-21, CP/M software on the ROM drives (18.8.2a).** (Andre.) Added NSWEEP 2.07, F83 Forth 2.1.0 (with its source and example blocks), Ladder, CatChum and Sargon Chess (z80playground port, renamed `SARGON.COM`); credits in `disk/SOURCES.md`. VDE is split off to 18.8.2c: every VDE 2.66 copy is CRUNCH 2 or crLZH, and a scratchpad LZW decoder went wrong on large members (CRUNCH 2 apparently reassigns table entries). Files keep the archives' names (`NSWEEP.COM`, not `NSWP207.COM`); F83 leaves out `EXPAND80.BLK` and its docs, NSWEEP its `.HLP` and `S.DOC`. Quit keys: NSWEEP `X`, F83 `BYE`, Ladder `E` on its menu, Sargon `N` to both questions (sent as bare keys: an Enter answers the second), CatChum has none (Ctrl-]).
+- **2026-12-22, Arrow and editing keys (devplan).** (Andre.) The host layer turns the arrows,
+  Insert, Del, Home, End and Ctrl+Left/Right/Home/End into WordStar's control keys, always (no
+  option). Why: CP/M programs know no ANSI sequences, and the WordStar diamond is the common
+  convention. PgUp/PgDn stay untranslated (PgDn would be `^C`, CP/M's break). A lone Esc is told
+  from a sequence by a 50 ms wait. A program that reads ANSI arrows itself no longer gets them.
 
 ## Open
 

@@ -49,7 +49,9 @@ int ace_i2c_scan(uint8_t *found, int max);
 
 ### Description
 
-Finds the addresses where a device answers.
+Finds the addresses where a device answers. Each address is probed up to 5 times
+and listed when 3 of them answer, so that noise on the bus doesn't show as a
+device.
 
 ### Parameters
 
@@ -61,4 +63,4 @@ How many devices answered, which may be more than `max`; -1 with `ENODEV`.
 
 ### Notes
 
-The kernel's devices are listed too. A scan may show phantom devices at 0x32 and 0x34 (see [Oddities](../../user/oddities.md)).
+The kernel's devices are listed too.

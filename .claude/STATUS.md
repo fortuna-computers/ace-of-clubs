@@ -27,12 +27,12 @@ needs.
 - Docs left: screenshots of the Start menu and Wi-Fi drop-down (need a click/F10 on the card); re-verify on the board the "Hung programs" and "Pointer grab" texts (`doc/developer/gui/gui-overview.md`); check `doc/internals/hardware.md`'s pinout against the schematic; the ABI lacks `strtok` and `getopt`; no Lua binding for `ace_tls_*`, `ace_utf8_*`.
 
 ## Seen, not fixed
-- **UART input garbling** (TASKS 16.8, Andre's call on hardware; OPEN_QUESTIONS "UART garbling and the shared GPIO44"): bytes reach the board with bits flipped (0 of 100 typed lines with Wi-Fi off, 20-63 with it on); long gap-free bursts slip after ~130-250 bytes. Likely two transmitters on GPIO44 (the CH343 bridge and the card's TX). The runner works around it (echo-check and retype); kshell over the UART with Wi-Fi on is unusable. `i2c scan` phantom devices at 0x32/0x34 look like the same noise.
+- **UART input garbling** (TASKS 16.8, Andre's call on hardware; OPEN_QUESTIONS "UART garbling and the shared GPIO44"): bytes reach the board with bits flipped (0 of 100 typed lines with Wi-Fi off, 20-63 with it on); long gap-free bursts slip after ~130-250 bytes. Likely two transmitters on GPIO44 (the CH343 bridge and the card's TX). The runner works around it (echo-check and retype); kshell over the UART with Wi-Fi on is unusable.
 - **Git memory corruption**: `git.t` once rebooted on a heap assert, `test_git_net.py` once on the task watchdog (OPEN_QUESTIONS "Git").
 - **Low memory late in a battery**: `telnetd.t` failed with "Not enough space" three times (twice earlier, then `:60` on 2026-12-21; 16.52).
 - **Card stops sending window events** (~1 run in 4) after a window moved to exactly x = screen width (the WM now moves minimized windows further right); worth a card bug report.
 - **WM startup glitch** (16.4): the info query got a garbled answer ("event stream out of step") and the WM quit; `settings.t` and `wificonf.t` flake ~1 in 3 on it too.
-- Flakes not investigated: `wm.t` minimize check (~line 777, 2 of ~6 runs); `i2c.t:8` (`i2c scan` misses 0x68, 2 of 4 runs); `test_terminal.py` Ctrl-C with busy threads (1 of 4); `wifi.t` after `wifi off` shows "connected" with 0.0.0.0 (1 in 4, a `net_wifi` state bug); `wifitest` scan EIO while connected.
+- Flakes not investigated: `wm.t` minimize check (~line 777, 2 of ~6 runs); `test_terminal.py` Ctrl-C with busy threads (1 of 4); `wifi.t` after `wifi off` shows "connected" with 0.0.0.0 (1 in 4, a `net_wifi` state bug); `wifitest` scan EIO while connected.
 - Three busy processes each used ~4.3 s of CPU for work that takes ~3.4 s alone (likely PSRAM/cache contention).
 - Seen once: a boot that asked for the date (DS1307 read as not set).
 - A process killed by force (busy, no terminal or pipe I/O) may leave a lock it held taken; if that is FatFs's, the card hangs until reset.

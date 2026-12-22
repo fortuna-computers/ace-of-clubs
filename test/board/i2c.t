@@ -2,13 +2,9 @@
 # is the only device on the bus, and it is the kernel's: a program transfer
 # that succeeds can't be checked until another device is plugged in.
 
-# --- the scan finds the clock; programs may not talk to it. Now and then a
-# scan also lists a device that isn't there (0x32, 0x34 = 0x68 >> 1: noise
-# on the bus?), so only the clock's line is checked. The scan goes to a
-# file first: a program loading during a scan (grep, in a pipe) makes the
-# clock miss a probe now and then (bus noise? an open hardware question).
-$ i2c scan > scan.txt
-$ grep -x 68 scan.txt
+# --- the scan finds the clock and nothing else (by majority, 18.20.1); programs
+# may not talk to it.
+$ i2c scan
 68
 $ i2c read 0x68 0 7
 i2c: 0x68: Permission denied

@@ -59,9 +59,4 @@ They only appear in the status line: `0x50: No such device or address` (nothing
 answers), a timeout, or `0x68: Permission denied` (the kernel owns the clock;
 set the time with Settings or `clock_settime`).
 
-### Oddities
-
-Phantom devices at 0x32 and 0x34 sometimes appear in a scan, from electrical
-noise on the shared lines; Scan again.
-
 See also: [`i2c`](../shell/i2c.md), [`<ace/i2c.h>`](../../../developer/ace/ace-i2c.md).

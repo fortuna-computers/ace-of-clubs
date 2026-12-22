@@ -52,6 +52,29 @@ int proc_ace_i2c_transfer(int addr, uint32_t speed_hz, const void *tx, size_t tx
     return err == ESP_OK ? 0 : fail(err);
 }
 
+// A single probe can't be trusted: ESP-IDF calls any ending but a NACK or a
+// timeout "found", and with Wi-Fi on noise looks like a device now and then
+// (18.20.1). An address counts when SCAN_HITS of up to SCAN_PROBES answer.
+#define SCAN_PROBES 5
+#define SCAN_HITS 3
+
+// ESP_OK when addr answers by majority, ESP_ERR_NOT_FOUND when not; stops as
+// soon as the vote is decided.
+static esp_err_t scan_address(uint8_t addr)
+{
+    int hits = 0, misses = 0;
+    while (hits < SCAN_HITS && misses <= SCAN_PROBES - SCAN_HITS) {
+        esp_err_t err = i2c_probe(addr);
+        if (err == ESP_ERR_INVALID_STATE)
+            return err;
+        if (err == ESP_OK)
+            hits++;
+        else
+            misses++;
+    }
+    return hits == SCAN_HITS ? ESP_OK : ESP_ERR_NOT_FOUND;
+}
+
 int proc_ace_i2c_scan(uint8_t *found, int max)
 {
     if (found == NULL && max > 0) {
@@ -60,7 +83,7 @@ int proc_ace_i2c_scan(uint8_t *found, int max)
     }
     int n = 0;
     for (int addr = ACE_I2C_ADDR_MIN; addr <= ACE_I2C_ADDR_MAX; addr++) {
-        esp_err_t err = i2c_probe((uint8_t)addr);
+        esp_err_t err = scan_address((uint8_t)addr);
         if (err == ESP_ERR_INVALID_STATE)
             return fail(err);
         if (err != ESP_OK)

@@ -577,3 +577,5 @@ What the shell (3) needs from the kernel.
 - [x] 18.16.8 Mail and Usenet no longer show a stray `\` after the last header line: the line break goes between header lines (`body.c`, `article.c`); done 2026-12-21.
 - [x] 18.19.1 A new window that would run off the screen is moved to fit (`wm_fit` in `wm_states.c`, used by `win_configured`); `ftpwin` and `frotz` limit their size to the screen; done 2026-12-21.
 - [x] 18.19 Window manager bugs; done 2026-12-21.
+- [x] 18.20.1 `i2c scan` no longer lists phantom devices: `ace_i2c_scan` probes each address up to 5 times and lists it on 3 answers (`proc_ace_i2c.c`); 40 of 40 scans show only 0x68; done 2026-12-21.
+- [x] 18.20 I2C bugs; done 2026-12-21.

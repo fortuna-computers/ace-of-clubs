@@ -50,7 +50,5 @@ wrong, see [Troubleshooting](troubleshooting.md).
 - Bytes typed on the **serial terminal** can arrive garbled, mostly when Wi-Fi
   is on. It is a known hardware issue of the shared line; type slowly, or use
   the keyboard on the graphics card.
-- `i2c scan` may show phantom devices at addresses 0x32 and 0x34 for the same
-  reason.
 - **kshell does not restore the desktop**: a program that was drawing finds
   the graphics card in terminal mode afterwards.

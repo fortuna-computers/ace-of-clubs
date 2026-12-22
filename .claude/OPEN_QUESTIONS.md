@@ -3,7 +3,7 @@
 Provisional choices made in code or tests, waiting for a decision.
 
 - **I2C details (task 10.1).** `ace_i2c_scan` lists the kernel's own devices too (0x68), only transfers to them are refused; a transfer is capped at 1024 bytes each way (EINVAL); a NACK and no device both give ENXIO; the timeout is twice the bits' time plus 50 ms; programs' buffers go straight to ESP-IDF (no copy into internal RAM). Lives in `kernel/proc/proc_ace_i2c.c`, `kernel/drivers/i2c/i2c.c`, `sdk/include/ace/i2c.h`; test `test/board/i2c.t`.
-- **I2C scan votes (18.20.1).** 3 of up to 5 probes make a device. Provisional: change them if the measured scans say so. Will live in `kernel/proc/proc_ace_i2c.c`.
+- **I2C scan votes (18.20.1).** 3 of up to 5 probes make a device. Provisional: change them if the measured scans say so. Lives in `kernel/proc/proc_ace_i2c.c`; measured 2026-12-21: 40 of 40 scans clean (before: a stray address in 4 of 20 with Wi-Fi on, none with it off).
 
 - **CR LF from the terminal.** CR and LF each end a line, so a terminal that sends CR LF produces an extra empty line (same as Linux). Alternative: ignore LF right after CR. Lives in `kernel/drivers/tty/tty_ldisc.c` (`canonical_input`), test `test_cr_and_lf_both_end_a_line`.
 - **GPT cards are not read.** A GPT card shows as one non-FAT slot (type EE). Lives in `kernel/fs/fs_mbr.c`, test `test_non_fat_slots_are_skipped`.
@@ -142,7 +142,7 @@ Provisional choices made in code or tests, waiting for a decision.
 
 ## I2C GUI scan on the UI thread (10.2)
 
-- **I2C GUI scan on the UI thread.** `ace_i2c_scan` probes 112 addresses (50 ms timeout each, `kernel/drivers/i2c/` `PROBE_TIMEOUT_MS`); normally well under a second, but a stuck bus could freeze the window for seconds. Provisional: called directly from the Scan callback (simplest). Alternative: a thread + pipe + `ui_watch_fd`, as `wificonf`'s scan. Lives in `programs/wm/i2cgui/i2cgui.c`.
+- **I2C GUI scan on the UI thread.** `ace_i2c_scan` probes 112 addresses (3 to 5 probes each since 18.20.1, 50 ms timeout and one retry each, `kernel/drivers/i2c/` `PROBE_TIMEOUT_MS`); normally well under a second, but a stuck bus could freeze the window for about 34 s (worst case, not measured). Provisional: called directly from the Scan callback (simplest). Alternative: a thread + pipe + `ui_watch_fd`, as `wificonf`'s scan. Lives in `programs/wm/i2cgui/i2cgui.c`.
 
 ## Audio mixer numbers (11.2c)
 

@@ -11,9 +11,6 @@ while Wi-Fi is on. Type slowly, or use the keyboard plugged into the graphics
 card, which is not affected. Pasting long text into the serial terminal can
 lose bytes for the same reason: copy files with `httpd` or the SD card instead.
 
-**`i2c scan` shows devices at 0x32 and 0x34 that you did not connect.** The
-same noise. A real device keeps showing at the same address every time.
-
 ## The desktop
 
 **No desktop after boot, or the windows do not react.** Rarely the window

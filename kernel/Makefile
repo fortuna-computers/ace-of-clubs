@@ -186,7 +186,7 @@ test-sdk:
 	    echo "test-sdk: a program using a library's variable was built"; exit 1; fi && \
 	grep -q "uses libvar_counter, a variable of libvar.so.1" $(SDK_TEST)/libvar.log || \
 	    { cat $(SDK_TEST)/libvar.log; exit 1; } && \
-	$(MAKE) -s -C ../test/sdk-uses ACE_BUILD=$(SDK_TEST)/uses-make $(SDK_TEST)/uses-make/uses >/dev/null && \
+	$(MAKE) -s -j4 -C ../test/sdk-uses ACE_BUILD=$(SDK_TEST)/uses-make $(SDK_TEST)/uses-make/uses >/dev/null && \
 	cmake -S ../test/sdk-uses -B $(SDK_TEST)/uses-cmake >/dev/null && \
 	cmake --build $(SDK_TEST)/uses-cmake >/dev/null && \
 	cmp $(SDK_TEST)/uses-make/uses $(SDK_TEST)/uses-cmake/uses && \

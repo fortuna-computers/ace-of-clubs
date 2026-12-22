@@ -294,7 +294,9 @@ endef
 define ace_sdk_library_rule
 $(call ace_lib_file,$(1)): ACE_USES = $(ACE_LIB_$(1)_NEEDS)
 $(call ace_lib_file,$(1)): CFLAGS = -w
-$(call ace_lib_file,$(1)): $(ACE_LIB_$(1)_SOURCES) $(ACE_DEPS)
+# Order only: under make -j this make and a library's own nested one would
+# otherwise build a needed library at the same time, over the same .tmp file.
+$(call ace_lib_file,$(1)): $(ACE_LIB_$(1)_SOURCES) $(ACE_DEPS) | $(foreach n,$(ACE_LIB_$(1)_NEEDS),$(call ace_lib_file,$(n)))
 	$$(ACE_LINK_LIBRARY)
 endef
 $(foreach lib,$(ACE_SDK_LIBRARIES),$(eval $(call ace_sdk_library_rule,$(lib))))

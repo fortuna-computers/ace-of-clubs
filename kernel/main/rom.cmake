@@ -31,6 +31,11 @@ set(program_stack_size_lua 65536)
 set(program_stack_size_frotz 16384)   # View > Theme... runs a ui_view preview inside the input wait; measured peak 9.8 KB (18.9.3)
 set(program_stack_size_sh 12288)    # measured 5.3 KB peak (8-command pipeline)
 set(program_stack_size_vi 32768)
+# posix_spawn loads the new program and its libraries on the caller's stack: from a UI callback that
+# overflowed 8 KB (18.18.1: opening a file in the file manager reset the board).
+set(program_stack_size_files 16384)
+set(program_stack_size_ide 16384)       # runs programs and git from menu commands, as files
+set(program_stack_size_settings 16384)  # previews a screensaver from its page, as files
 set(program_stack_size_fetch 16384)   # URL buffers, the resolver, printf and getaddrinfo overflow 8 KB
 set(program_stack_size_ftpwin 32768)  # provisional (17.2c1): measure, see ftp.md
 set(program_stack_size_ftp 16384)     # library buffers, the resolver, printf and a listing line (peak: see ftp.md)

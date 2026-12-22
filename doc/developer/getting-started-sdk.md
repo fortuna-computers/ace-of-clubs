@@ -92,6 +92,10 @@ A program gets an **8 KB** stack unless it asks for more. Set `ACE_STACK_SIZE`
 (make) or `STACK_SIZE` (CMake); the size is written into the ELF file. Up to
 16 KB the stack is in internal RAM, larger ones in PSRAM; the most is 1 MB.
 
+`posix_spawn` and `system` load the new program and its shared libraries on
+the caller's stack, so a program that starts others, above all from a UI
+callback, needs about 16 KB (the file manager, the IDE and Settings have 16 KB).
+
 A stack overflow is not caught per process and halts the computer. When a
 process ends, the debug console logs how much stack it used (`used 4396 of
 65536 bytes of stack`): use it to choose a size with a margin.

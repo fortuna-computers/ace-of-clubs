@@ -1,15 +1,18 @@
 # Ace of Clubs
-A homemade computer based on an ESP32-S3: the first of a series, each named after a card of the deck.
+
+Ace of Clubs is a homemade computer I designed based on an ESP32-S3. It includes a custom operating system that runs in the firmware.
+
+It's composed of the following parts:
+
+| Part | What |
+|------|------|
+| **Hardware** | Powered by 5V, 640x480 16 color VGA GPU, SD Card storage, Audio + Speaker, USB Keyboard and Mouse, RTC (clock) and External I2C |
+| **Operating system kernel** | |
+| **Graphical applications** | |
+| **Internet applications** | |
+| **Self-hosted programming** | |
+| **Emulators** | |
+
+## Documentation
 
 [Documentation](https://github.com/fortuna-computers/ace-of-clubs/tree/master/doc)
-
-## What's where
-
-| Folder | What |
-|--------|------|
-| `kernel/` | The OS: an ESP-IDF project for the ESP32-S3 (FreeRTOS underneath). Build, flash and test from here with `make` (see `kernel/README.md`). |
-| `programs/` | The programs built into the ROM disk (`/sys`): `init`, the shell `sh`, `vi`, Lua, the test programs, and the sbase Unix tools with their port. |
-| `sdk/` | The program SDK: headers and make/CMake recipes to build programs and Lua C modules outside the firmware tree. |
-| `test/board/` | The board test battery: drives the real board over its serial terminal (`make board-test`). |
-| `doc/` | Human documentation: feature list, kernel API, programming guide, kernel internals. |
-| `schematic/` | The main board's KiCad schematic (`schematic.pdf` is its printout). |

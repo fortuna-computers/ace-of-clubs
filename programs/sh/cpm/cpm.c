@@ -91,5 +91,6 @@ int main(int argc, char **argv) {
         currentDrive = SD_FIRST;
     else
         fprintf(stderr, "cpm: no SD card, drive E: unavailable\n");
+    mask8bit = 0xff;                   // all 8 bits reach the console: CP437 (18.8.5)
     return runcpm_main(argc, argv);
 }

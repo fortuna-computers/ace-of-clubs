@@ -127,6 +127,26 @@ def test_arrow_and_editing_keys_become_wordstar_keys(b):
 
 
 @guarded
+def test_high_bytes_are_cp437(b):
+    start = start_cpm(b)
+    cpm(b, "MBASIC\r", r"Ok", start, timeout=30)
+    # UTF-8 for a full block and a horizontal line; b.uart.text() keeps one character per byte.
+    cpm(b, "PRINT CHR$(219);CHR$(196)\r", "\u2588\u2500".encode().decode("latin-1"), start)
+    cpm(b, "SYSTEM\r", r"E0>", start)
+    leave(b, start)
+
+
+@guarded
+def test_bare_lf_keeps_the_column(b):
+    start = start_cpm(b)
+    cpm(b, "MBASIC\r", r"Ok", start, timeout=30)
+    # ESC D (index), not the tty's CR LF
+    cpm(b, 'PRINT "AB";CHR$(10);"CD"\r', "AB\x1bDCD", start)
+    cpm(b, "SYSTEM\r", r"E0>", start)
+    leave(b, start)
+
+
+@guarded
 def test_rom_drives_are_read_only(b):
     start = start_cpm(b)
     cpm(b, "MBASIC\r", r"Ok", start, timeout=30)
@@ -278,6 +298,18 @@ def test_sargon_greets_and_declines(b):
     cpm(b, "N", r"ANALYZE A POSITION\?", start)                    # keys, no Enter
     cpm(b, "N", r"E0>", start)
     leave(b, start)
+
+
+@guarded
+def test_sargon_draws_its_pieces_in_blocks(b):
+    start = start_cpm(b)
+    cpm(b, "SARGON\r", r"CARE FOR A GAME\?", start, timeout=20)
+    cpm(b, "Y", r"BLACK\(b\)\?", start)
+    cpm(b, "W", r"LOOK AHEAD", start)
+    cpm(b, "1", "\u2588".encode().decode("latin-1"), start, timeout=30)
+    b.send("\x1d")
+    b.wait_for(PROMPT, 10, start=start + 20)
+    b.quiet(0.3)
 
 
 @guarded

@@ -52,7 +52,6 @@ Bugs Andre reports one by one, grouped by application: an application is a row `
 |---|:-:|---|---|
 | 18.8 CP/M emulator | | | — |
 | &nbsp;&nbsp;&nbsp;18.8.2c Add VDE 2.66 to drive C:, set up for VT100 with its `VINST` under our `cpm` (split from 18.8.2a). Every copy found is compressed: `vde266.lbr` of the Walnut Creek CD (`lambda/soundpot/p/`) is CRUNCH 2 (`.?Z?`), whose large members a plain LZW decoder gets wrong once the table fills; the `enterprs/cpm/utils/s/` copy is crLZH (`.?Y?`). Needs a way to unpack: a crLZH or a correct CRUNCH 2 decoder, or an uncruncher run under `cpm`. | | M | |
-| &nbsp;&nbsp;&nbsp;18.8.5 The chess program (Sargon Chess on D:, 18.8.2a) does not show correctly on CP/M: its CP437 block pieces lose bit 7. | `cpm-cp437.md` | S |
 | 18.12 Web browser | | | — |
 | 18.13 RSS reader | | | — |
 | 18.20 I2C bugs | | | — |

@@ -76,6 +76,19 @@ drives and leaving. From the shell, `ls /sys/cpm/B/0` lists the same
 files. The terminal window is the best place to run it: `Start` > `Emulators` > `CP/M`
 opens `cpm` in one.
 
+### Characters above 127
+
+Bytes 128 to 255 that a program writes to the console show as the IBM PC character set
+(code page 437): line and block drawing, accented letters, symbols. Sargon Chess draws its
+pieces with them. A program that wants the old 7-bit console calls BDOS 230 with 0x7F.
+Typed keys are not converted: an accented letter reaches CP/M as its UTF-8 bytes.
+
+### Line feed
+
+A line feed a program sends without a carriage return before it moves the cursor down and
+keeps the column, as on a CP/M terminal (`cpm` writes it as `ESC D`). Sargon Chess draws its
+board this way.
+
 ### Leaving
 
 Type `EXIT` at the prompt (RunCPM's `EXIT.COM`, on A:) to return to the shell. Ctrl-]

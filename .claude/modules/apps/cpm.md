@@ -12,7 +12,7 @@ Behavior: `doc/user/apps/shell/cpm.md` (written by 14.26b).
   start drive (`currentDrive`); runs.
 - `programs/sh/cpm/abstraction_ace.h`: RunCPM's host layer, from `abstraction_posix.h`:
   `_hostpath` (drive letter -> folder), files, directory search (`_findlist`: opendir, sorted),
-  raw console, arrow and editing keys to WordStar's (`_key_map`), Ctrl-] to leave, `_kbhit` rate limit (10 ms), `RW` for the FCB's drive, CP437 output (`_putch`, 18.8.5).
+  raw console, arrow and editing keys to WordStar's (`_key_map`), Ctrl-] to leave, `_kbhit` rate limit (10 ms), `RW` for the FCB's drive, CP437 output and bare LF as `ESC D` (`_putch`, 18.8.5).
 - `programs/sh/cpm/runcpm/`: vendored RunCPM 6.9 (see its `README.ace`: the hooks, among them the
   A:-D: command search in `ccp.h` and `_ace_open` in `disk.h`).
 - `programs/sh/cpm/disk/<A-D>/0/`: the ROM drives' files (14.26a, 18.8.1), packed by `rom.cmake`. `test/board/test_cpm.py`; its drive A: is
